@@ -130,7 +130,7 @@ CREATE TABLE app.widget_configs (
 
 CREATE TABLE app.user_settings (
   user_id    uuid PRIMARY KEY REFERENCES app.users (id) ON DELETE CASCADE,
-  theme      text NOT NULL DEFAULT 'system' CHECK (theme IN ('light', 'dark', 'system')),
+  theme      text NOT NULL DEFAULT 'system', -- Function 校验 light/dark/system（平台不支持 CHECK）
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -156,6 +156,7 @@ CREATE TABLE app.user_settings (
 -- widget_configs.columns    ∈ 1 / 2 / 3
 -- widget_configs.style      ∈ card / flat
 -- widget_configs.order_json 只保留契约白名单里的组件名
+-- user_settings.theme        ∈ light / dark / system
 
 -- ===== 遗留问题（审批前需明确，不悄悄带过）=====
 

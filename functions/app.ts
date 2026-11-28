@@ -806,7 +806,7 @@ export function application(deps: AppDeps) {
         requireWriter();
         const target = await owner();
         const body = await readBody(request);
-        const theme = body.theme === undefined ? "system" : String(body.theme);
+        const theme = body.theme;
         if (!isTheme(theme)) throw new AppFailure(400, "主题需为 light、dark 或 system");
         const timestamp = deps.now().toISOString();
         // 无 ON CONFLICT DO UPDATE：insertIfAbsent + update 两步，重复执行结果一致。

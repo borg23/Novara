@@ -9,7 +9,7 @@ function ComingSoon({ title }: { title: string }) {
   return (
     <div className="card p-8 text-center">
       <h1 className="mb-2 text-xl font-bold">{title}</h1>
-      <p className="text-sm text-stone-500">该模块即将上线，当前站点版本尚未开放。</p>
+      <p className="text-sm text-muted">该模块即将上线，当前站点版本尚未开放。</p>
     </div>
   );
 }

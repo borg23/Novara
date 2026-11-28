@@ -33,11 +33,11 @@ const SAMPLE_TASK_TODAY = "7a3f1c52-7a6b-4f6e-9b7c-1f0a2b3c4d55";
 const SAMPLE_TASK_OPEN = "7a3f1c52-7a6b-4f6e-9b7c-1f0a2b3c4d56";
 const SAMPLE_EXAM = "7a3f1c52-7a6b-4f6e-9b7c-1f0a2b3c4d57";
 
-const COURSE_COLUMNS = "id,name,teacher,credits,grade,status,semester,color,created_at";
+const COURSE_COLUMNS = "id,name,teacher,credits_centi,grade,status,semester,color,created_at";
 const SLOT_COLUMNS = "id,course_id,day_of_week,start_time,end_time,location,weeks";
 const ASSIGNMENT_COLUMNS =
   "id,user_id,course_id,title,description,due_date,status,priority,created_at";
-const EXAM_COLUMNS = "id,user_id,course_id,title,exam_date,score,note";
+const EXAM_COLUMNS = "id,user_id,course_id,title,exam_date,score_centi,note";
 const TASK_COLUMNS = "id,title,due_date,status,created_at";
 
 class AppFailure extends Error {
@@ -97,7 +97,7 @@ function courseOf(row: Row): Row {
     id: str(row.id),
     name: str(row.name),
     teacher: str(row.teacher),
-    credits: numberOrZero(row.credits),
+    credits: numberOrZero(row.credits_centi) / 100,
     grade: row.grade === null || row.grade === undefined ? null : str(row.grade),
     status: str(row.status),
     semester: str(row.semester),
@@ -141,7 +141,8 @@ function examOf(row: Row, courses: Map<string, Row>): Row {
     id: str(row.id),
     title: str(row.title),
     examDate: row.exam_date === null || row.exam_date === undefined ? null : str(row.exam_date),
-    score: row.score === null || row.score === undefined ? null : numberOrZero(row.score),
+    score:
+      row.score_centi === null || row.score_centi === undefined ? null : numberOrZero(row.score_centi) / 100,
     note: str(row.note),
     courseId: row.course_id ? str(row.course_id) : null,
     courseName: course ? str(course.name) : null,
@@ -245,7 +246,7 @@ export function application(deps: AppDeps) {
             user_id: SAMPLE_USER_ID,
             name: "高等数学",
             teacher: "王老师",
-            credits: 4,
+            credits_centi: 400,
             grade: null,
             status: "in_progress",
             semester: "2026 秋",
@@ -256,7 +257,7 @@ export function application(deps: AppDeps) {
             user_id: SAMPLE_USER_ID,
             name: "大学英语",
             teacher: "李老师",
-            credits: 2,
+            credits_centi: 200,
             grade: null,
             status: "in_progress",
             semester: "2026 秋",
@@ -309,7 +310,7 @@ export function application(deps: AppDeps) {
             course_id: SAMPLE_COURSE_MATH,
             title: "高等数学期中",
             exam_date: shiftDate(today, 12),
-            score: null,
+            score_centi: null,
             note: "闭卷，允许一张 A4 公式纸",
           },
         ])
@@ -440,7 +441,7 @@ export function application(deps: AppDeps) {
           user_id: target.id,
           name,
           teacher: readText(body.teacher),
-          credits: numberOrZero(body.credits),
+          credits_centi: Math.round(numberOrZero(body.credits) * 100),
           grade,
           status,
           semester: readText(body.semester),
@@ -473,7 +474,7 @@ export function application(deps: AppDeps) {
           patch.name = name;
         }
         if (body.teacher !== undefined) patch.teacher = readText(body.teacher);
-        if (body.credits !== undefined) patch.credits = numberOrZero(body.credits);
+        if (body.credits !== undefined) patch.credits_centi = Math.round(numberOrZero(body.credits) * 100);
         if (body.grade !== undefined) {
           patch.grade = body.grade === null || body.grade === "" ? null : readText(body.grade);
         }
@@ -630,7 +631,7 @@ export function application(deps: AppDeps) {
           course_id: await checkedCourseId(body.courseId, target.id),
           title,
           exam_date: dueDateOf(body, "examDate"),
-          score: score.value,
+          score_centi: score.value === null ? null : Math.round(score.value * 100),
           note: readText(body.note),
         };
         await write(db.from("exams").insert(row));
@@ -661,7 +662,7 @@ export function application(deps: AppDeps) {
         if (body.score !== undefined) {
           const score = normalizeScore(body.score);
           if (!score.ok) throw new AppFailure(400, "成绩需在 0-100 之间");
-          patch.score = score.value;
+          patch.score_centi = score.value === null ? null : Math.round(score.value * 100);
         }
         if (body.note !== undefined) patch.note = readText(body.note);
         if (body.courseId !== undefined) patch.course_id = await checkedCourseId(body.courseId, target.id);

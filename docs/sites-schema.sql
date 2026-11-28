@@ -23,9 +23,10 @@
 --     平台不支持时间类型与 CHECK；Function 按 ^([01][0-9]|2[0-3]):[0-5][0-9]$ 校验。
 --   status / 枚举 / 范围类字段 -> text 或 integer，原 CHECK 改由 Function 校验（见文件末清单）。
 --
--- ON DELETE：先按 CASCADE / SET NULL 提交计划；平台是否接受未实测。若以
--- unsupported_ddl / unsupported_constraint 拒绝，则去掉 ON DELETE，由 Function 显式补偿
--- 级联与置空，并把结果回写到 #19。
+-- ON DELETE：本平台受限 DDL 不接受（实测 create_database_migration 返回
+-- sites_migration_rejected / unsupported_ddl，省略 accessPolicies 亦同）。故全部外键只保留
+-- REFERENCES，级联与置空改由 Function 显式补偿（见 functions/app.ts 的删除路径）；
+-- 当前无删除用户入口，users 的级联清理暂不需要。
 
 -- ===== 业务表（8 张，与现状一一对应）=====
 
@@ -44,7 +45,7 @@ CREATE TABLE app.users (
 
 CREATE TABLE app.courses (
   id            uuid PRIMARY KEY,
-  user_id       uuid NOT NULL REFERENCES app.users (id) ON DELETE CASCADE,
+  user_id       uuid NOT NULL REFERENCES app.users (id),
   name          text NOT NULL,
   teacher       text NOT NULL DEFAULT '',
   credits_centi integer NOT NULL DEFAULT 0, -- 350 = 3.50 学分
@@ -59,7 +60,7 @@ CREATE INDEX courses_user_name_idx ON app.courses (user_id, name);
 
 CREATE TABLE app.course_slots (
   id          uuid PRIMARY KEY,
-  course_id   uuid NOT NULL REFERENCES app.courses (id) ON DELETE CASCADE,
+  course_id   uuid NOT NULL REFERENCES app.courses (id),
   day_of_week integer NOT NULL,            -- Function 校验 1..7
   start_time  text NOT NULL,               -- Function 校验 HH:MM
   end_time    text NOT NULL,
@@ -72,8 +73,8 @@ CREATE INDEX course_slots_batch_idx ON app.course_slots (course_id, batch_id);
 
 CREATE TABLE app.assignments (
   id              uuid PRIMARY KEY,
-  user_id         uuid NOT NULL REFERENCES app.users (id) ON DELETE CASCADE,
-  course_id       uuid REFERENCES app.courses (id) ON DELETE SET NULL,
+  user_id         uuid NOT NULL REFERENCES app.users (id),
+  course_id       uuid REFERENCES app.courses (id),
   title           text NOT NULL,
   description     text NOT NULL DEFAULT '',
   due_date        text,                    -- YYYY-MM-DD，Function 校验
@@ -88,8 +89,8 @@ CREATE INDEX assignments_user_status_due_idx ON app.assignments (user_id, status
 
 CREATE TABLE app.exams (
   id          uuid PRIMARY KEY,
-  user_id     uuid NOT NULL REFERENCES app.users (id) ON DELETE CASCADE,
-  course_id   uuid REFERENCES app.courses (id) ON DELETE SET NULL,
+  user_id     uuid NOT NULL REFERENCES app.users (id),
+  course_id   uuid REFERENCES app.courses (id),
   title       text NOT NULL,
   exam_date   text,                        -- YYYY-MM-DD，Function 校验
   score_centi integer,                     -- 8550 = 85.50 分；Function 校验 0..10000
@@ -100,8 +101,8 @@ CREATE INDEX exams_user_date_idx ON app.exams (user_id, exam_date);
 
 CREATE TABLE app.focus_sessions (
   id            uuid PRIMARY KEY,
-  user_id       uuid NOT NULL REFERENCES app.users (id) ON DELETE CASCADE,
-  assignment_id uuid REFERENCES app.assignments (id) ON DELETE SET NULL,
+  user_id       uuid NOT NULL REFERENCES app.users (id),
+  assignment_id uuid REFERENCES app.assignments (id),
   started_at    timestamptz NOT NULL,
   duration_sec  integer NOT NULL,          -- Function 校验 1..86400
   note          text NOT NULL DEFAULT ''
@@ -112,7 +113,7 @@ CREATE INDEX focus_user_assignment_idx ON app.focus_sessions (user_id, assignmen
 
 CREATE TABLE app.tasks (
   id         uuid PRIMARY KEY,
-  user_id    uuid NOT NULL REFERENCES app.users (id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES app.users (id),
   title      text NOT NULL,
   due_date   text,                         -- YYYY-MM-DD，Function 校验
   status     text NOT NULL DEFAULT 'todo', -- Function 校验 todo/done
@@ -121,7 +122,7 @@ CREATE TABLE app.tasks (
 CREATE INDEX tasks_user_status_due_idx ON app.tasks (user_id, status, due_date);
 
 CREATE TABLE app.widget_configs (
-  user_id    uuid PRIMARY KEY REFERENCES app.users (id) ON DELETE CASCADE,
+  user_id    uuid PRIMARY KEY REFERENCES app.users (id),
   columns    integer NOT NULL DEFAULT 2,   -- Function 校验 1..3
   style      text NOT NULL DEFAULT 'card', -- Function 校验 card/flat
   order_json text NOT NULL DEFAULT '["todayTasks","homework","calendar","schedule","weather","timer","gpaSummary"]',
@@ -158,7 +159,8 @@ CREATE TABLE app.widget_configs (
 --    届时按 expand 方式补一张按天汇总表，不动现有表。
 -- 2. 只增不减的行：`course_slots` 的残留批次需要清理策略；重复槽位对用户可见，
 --    清理按 (course_id, 非当前批次) 判定。自建口令形态下的 sessions / auth_limiter 增长项随该形态取消而消失。
--- 3. 外键与级联：function_backend 的固定私有策略已由平台承担；ON DELETE 的 CASCADE / SET NULL
---    是否被平台接受需在 #19 的迁移计划上实测。若不接受，改由 Function 显式补偿并在 #19 记录。
+-- 3. 外键与级联：function_backend 的固定私有策略已由平台承担；ON DELETE 已实测被平台拒绝，
+--    本文件已去掉全部 ON DELETE，改由 Function 显式补偿（删课程置空 assignments/exams.course_id、
+--    删作业置空 focus_sessions.assignment_id），并在 #19 记录。
 -- 4. 约束先于提示：courses (user_id, name) UNIQUE 必须先于「重名报逐行错误」的前端提示上线，
 --    否则约束冲突会以 409 直传到界面而不是可读提示。属于 expand 顺序问题，审批时注意。

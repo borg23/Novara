@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { IdentityProvider } from "@/components/identity";
 import { ThemeProvider } from "@/components/theme-provider";
+import FocusTimerBridge from "@/components/focus-timer-bridge";
 import Nav from "@/components/nav";
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export default function RootLayout({
       <body className="min-h-screen">
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <IdentityProvider loginHref="/login" requireLogin publicPaths={PUBLIC_PATHS}>
+          <FocusTimerBridge />
           <ThemeProvider>
             <Nav />
             <main className="mx-auto max-w-6xl px-4 pb-16 pt-6">{children}</main>

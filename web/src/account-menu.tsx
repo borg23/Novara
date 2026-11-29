@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useIdentity } from "@/components/identity";
+import { focusTimer } from "@/components/focus-timer-store";
 import { usePopoverMenu } from "./popover-menu";
 
 // 首页与控制台共用同一个账号入口：登录态是菜单，匿名是登录主按钮。
@@ -27,6 +28,8 @@ export default function AccountMenu() {
         credentials: "same-origin",
       });
       if (!res.ok) throw new Error(String(res.status));
+      // 退出登录后不把计时留给下一个账号。
+      focusTimer.clearForLogout();
       window.location.assign("/");
     } catch {
       setError("退出失败，请刷新重试");

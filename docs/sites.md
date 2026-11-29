@@ -140,6 +140,29 @@
 1. 过滤与排序下移到 Function 内存：阶段一所有查询只用已证实可用的 `eq`（外加 `select` / `order` / `limit`），`today` / `overdue` / 排序在自有行集上内存完成，避免押注未实测的 `or` / `in` / 范围比较。
 2. `GET /auth/me` 与 `POST /auth/session` 共用同一套 JIT：任一先到都能完成绑定，前端启动只需一次请求；`/auth/session` 仍按契约保留。
 
+### 2026-11-29 · 正式站 `Novara` schema 迁移与结构回读（#19，schema 审批闭环）
+
+迁移走平台审批流程（`create_database_migration` → owner 批准 → `apply_database_migration`），执行与回读证据原载 issue #19 评论（2026-11-29）。以下标识供 #22 部署实测引用。
+
+| 项 | 值 |
+| --- | --- |
+| projectId | `01a2239b-7d48-7283-bbaa-1d75ccb162d3` |
+| siteId | `01a2239b-7d4c-7269-be7a-987867d5c243` |
+| schemaRef | 完整值约 500 字符，按「不贴凭据」约定只留指纹 `sr_gr3sKRRfW9XX…lEz_PcHw`（首尾）；复核用同一 projectId 重新 `get_database_schema` |
+| 数据库状态 | `status: ready`；最近操作 `01a22707-da39-7599-b5f8-c14c027361aa` |
+
+| 关注点 | 实测结果 | 对实现的影响 |
+| --- | --- | --- |
+| 后端模型 | `function_backend` 回读通过，database ready | 关闭条件第一条满足；legacy 原地切换不可行的结论不变（见「八」红线 8） |
+| 表结构与回读 | 9 张表均可读回：`users`(4 列)、`courses`(10)、`course_slots`(8)、`assignments`(10)、`exams`(8)、`focus_sessions`(6)、`tasks`(6)、`widget_configs`(5)、`user_settings`(3) | 8 张业务表 + 1 张 #8 遗留表，与 `docs/sites-schema.sql` 一致 |
+| 索引 | users 2、courses 3、course_slots 3、assignments 3、exams 2、focus_sessions 3、tasks 2、widget_configs 1、user_settings 1 | 含唯一约束在内的索引均已在库上生效 |
+| 平台 DDL 受限子集 | 仅 boolean/integer/bigint/text/uuid/timestamptz/jsonb；`credits/score → integer 百分位`、`due_date/exam_date → text`、15 条 CHECK 移入 Function | 口径已写入 `docs/sites-schema.sql` 与 Function 校验（PR #39） |
+| 外键与删除 | 全部 `ON DELETE` 移除，改由 Function 显式补偿（PR #47） | 平台无事务，级联删除不可靠；补偿式顺序已入契约 |
+| 私有策略 | 迁移计划 `accessPolicies: []`，私有策略由平台生成 | RLS 由 function_backend 私有策略承担，仓库不写 GRANT/POLICY |
+| `user_settings` 遗留表 | #8 主题持久化时期建表；主题改为纯本地后已无读写（#51） | 清理不在 #19 范围 |
+
+**对 #22 的引用**：`prepare_site` 的 `databaseAccess` 必须带上面同一 `projectId` 的 `schemaRef`；迁移通过前 `prepare_site` 不带 `databaseAccess`/`schemaRef`（顺序已实测，见 issue #19 评论）。
+
 ## 八、红线清单（实现前对照，超出即返工）
 ### A. 形态级——做不到，不是麻烦
 

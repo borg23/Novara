@@ -68,7 +68,7 @@ export interface TimerView extends InternalState {
   focusedSec: number;
   settings: TimerSettings;
   settingsLoaded: boolean;
-  supported: { audio: boolean; notification: boolean; wakeLock: boolean };
+  supported: { audio: boolean; notification: boolean; wakeLock: boolean; locks: boolean };
   lastSavedAt: number;
 }
 
@@ -100,6 +100,8 @@ interface StoredTimer {
   saved: boolean;
   sampleEnded: boolean;
   pending: PendingRecord | null;
+  /** 最近一次保存失败/待确认的原因；持久化后刷新仍向用户说明。 */
+  error: string;
   updatedAt: number;
 }
 
@@ -247,6 +249,7 @@ function parseStored(raw: string | null): StoredTimer | null {
               natural: data.pending.natural === true,
             }
           : null,
+      error: typeof data.error === "string" ? data.error : "",
       updatedAt: Number.isFinite(data.updatedAt) ? (data.updatedAt as number) : Date.now(),
     };
   } catch {
@@ -255,7 +258,7 @@ function parseStored(raw: string | null): StoredTimer | null {
 }
 
 function detectSupported() {
-  if (typeof window === "undefined") return { audio: false, notification: false, wakeLock: false };
+  if (typeof window === "undefined") return { audio: false, notification: false, wakeLock: false, locks: false };
   const audio =
     typeof AudioContext !== "undefined" ||
     "webkitAudioContext" in (window as unknown as Record<string, unknown>);
@@ -263,6 +266,7 @@ function detectSupported() {
     audio,
     notification: typeof Notification !== "undefined",
     wakeLock: "wakeLock" in navigator,
+    locks: !!navigator.locks && typeof navigator.locks.request === "function",
   };
 }
 
@@ -270,7 +274,7 @@ class FocusTimerStore {
   private state: InternalState = initialState(DEFAULT_SETTINGS.focusMin);
   private settings: TimerSettings = DEFAULT_SETTINGS;
   private settingsLoaded = false;
-  private supported = { audio: false, notification: false, wakeLock: false };
+  private supported = { audio: false, notification: false, wakeLock: false, locks: false };
   private ready = false;
   private readOnly = false;
   private identityToken: string | null = null;
@@ -522,7 +526,7 @@ class FocusTimerStore {
     this.completing = true;
     this.persist();
     this.notify();
-    void this.savePending(pending);
+    void this.savePending(pending, true);
   };
 
   startFocus = () => {
@@ -642,7 +646,8 @@ class FocusTimerStore {
     this.releaseWakeLock();
     this.persist();
     this.notify();
-    void this.savePending(pending);
+    // 自然到期属于自动保存；提前结束是用户手势，可直接保存。
+    void this.savePending(pending, !natural);
   };
 
   retrySave = () => {
@@ -653,7 +658,7 @@ class FocusTimerStore {
     this.completing = true;
     this.persist();
     this.notify();
-    void this.savePending(pending);
+    void this.savePending(pending, true);
   };
 
   setAssignment = (assignmentId: string) => {
@@ -878,7 +883,7 @@ class FocusTimerStore {
       saved: stored.saved,
       sampleEnded: stored.sampleEnded,
       pending: stored.pending,
-      error: wasSettling ? "上次保存未确认，请重试保存。" : "",
+      error: stored.error || (wasSettling ? "上次保存未确认，请重试保存。" : ""),
       notice: "",
       announce: "",
     };
@@ -1058,6 +1063,7 @@ class FocusTimerStore {
       saved: this.state.saved,
       sampleEnded: this.state.sampleEnded,
       pending: this.state.pending,
+      error: this.state.error,
       updatedAt: Date.now(),
     };
     try {
@@ -1082,7 +1088,7 @@ class FocusTimerStore {
     }
   }
 
-private async savePending(pending: PendingRecord) {
+private async savePending(pending: PendingRecord, manual = false) {
     if (!this.ready || this.readOnly || this.identityToken === null || this.identityToken === "anon") {
       this.finishWithoutSave(pending);
       return;
@@ -1094,19 +1100,26 @@ private async savePending(pending: PendingRecord) {
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
     const hasLocks = !!locks && typeof locks.request === "function";
 
-    const runSave = async (): Promise<"saved" | "failed" | "busy" | "abandoned"> => {
+    // 旧浏览器无 Web Locks 时自动保存降级为手动保存，避免多标签同时到期双写。
+    if (!hasLocks && !manual) {
+      this.completing = false;
+      this.state.phase = "saveFailed";
+      this.state.pending = pending;
+      this.state.saved = false;
+      this.state.error = "计时已结束，点击保存这条记录";
+      this.state.announce = "计时已结束，点击保存这条记录";
+      this.persist();
+      this.notify();
+      return;
+    }
+
+    const runSave = async (): Promise<"saved" | "failed" | "busy" | "abandoned" | "unconfirmed"> => {
       const existing = this.readClaim(claimKey);
       if (existing && existing.token !== token && existing.expiresAt > Date.now()) {
-        // 有效 claim 属于另一标签页：禁止抢占或重试抢锁。
+        // 有效 claim 属于另一标签页：禁止抢占。
         return "busy";
       }
       this.writeClaim(claimKey, token);
-      // 无 Web Locks 时用带 TTL 的 claim + 短暂抖动做兜底互斥。
-      if (!hasLocks) {
-        await new Promise((resolve) => window.setTimeout(resolve, 80 + Math.random() * 120));
-        const check = this.readClaim(claimKey);
-        if (!check || check.token !== token) return "busy";
-      }
       try {
         // 保存前核对当前会话身份与计时开始时的 owner，避免 A 的计时写进 B。
         const auth = await this.verifyOwner(owner);
@@ -1114,7 +1127,7 @@ private async savePending(pending: PendingRecord) {
           this.abandonForIdentityChange();
           return "abandoned";
         }
-        if (auth === "error") return "failed";
+        if (auth === "unknown") return "unconfirmed";
         try {
           const res = await apiFetch("/focus", {
             method: "POST",
@@ -1136,7 +1149,7 @@ private async savePending(pending: PendingRecord) {
     };
 
     this.saving = true;
-    let outcome: "saved" | "failed" | "busy" | "abandoned";
+    let outcome: "saved" | "failed" | "busy" | "abandoned" | "unconfirmed";
     try {
       if (hasLocks) {
         const lockResult = await locks!.request("novara-focus-save", { ifAvailable: true }, async (lock) => {
@@ -1157,8 +1170,19 @@ private async savePending(pending: PendingRecord) {
       return;
     }
     if (outcome === "busy") {
-      // 对方正在保存：本页不 POST，等待 storage 同步；超时后提供手动重试。
       this.completing = false;
+      if (!hasLocks) {
+        // 手动保存遇到另一标签页的有效 claim：保留记录，用户稍后可再点。
+        this.state.phase = "saveFailed";
+        this.state.pending = pending;
+        this.state.saved = false;
+        this.state.error = "另一标签页正在保存，请稍后重试";
+        this.state.announce = "另一标签页正在保存，请稍后重试";
+        this.persist();
+        this.notify();
+        return;
+      }
+      // 对方正在保存：本页不 POST，等待 storage 同步；超时后提供手动重试。
       this.state.phase = "settling";
       this.state.pending = pending;
       this.state.announce = "另一标签页正在保存…";
@@ -1170,13 +1194,15 @@ private async savePending(pending: PendingRecord) {
       this.completing = false;
       return;
     }
-    if (outcome === "failed") {
+    if (outcome === "failed" || outcome === "unconfirmed") {
       this.completing = false;
+      const message =
+        outcome === "unconfirmed" ? "暂时无法确认登录状态，稍后重试" : "保存失败，计时已保留，请重试";
       this.state.phase = "saveFailed";
       this.state.pending = pending;
       this.state.saved = false;
-      this.state.error = "保存失败，计时已保留，请重试";
-      this.state.announce = "保存失败，计时已保留，请重试";
+      this.state.error = message;
+      this.state.announce = message;
       this.persist();
       this.notify();
       return;
@@ -1226,21 +1252,22 @@ private async savePending(pending: PendingRecord) {
     }
   }
 
-  private async verifyOwner(owner: string): Promise<"ok" | "mismatch" | "error"> {
-    if (!owner || owner === "anon") return "mismatch";
+  private async verifyOwner(owner: string): Promise<"ok" | "mismatch" | "unknown"> {
+    if (!owner) return "unknown";
     let res: Response;
     try {
       res = await apiFetch("/auth/me");
     } catch {
-      return "error";
+      return "unknown";
     }
-    if (res.status === 401 || res.status === 403) return "mismatch";
-    if (!res.ok) return "error";
+    // 只有 200 且能解析出不同的 user id 才判定账号已切换；401/403/5xx/无 id 均保留记录。
+    if (!res.ok) return "unknown";
     try {
       const data = (await res.json()) as { id?: unknown } | null;
-      return data && typeof data.id === "string" && data.id === owner ? "ok" : "mismatch";
+      if (!data || typeof data.id !== "string" || data.id === "") return "unknown";
+      return data.id === owner ? "ok" : "mismatch";
     } catch {
-      return "error";
+      return "unknown";
     }
   }
 

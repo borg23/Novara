@@ -363,7 +363,7 @@ export default function PomodoroTimer({ assignments, todayTotalSec, variant, rea
         <div className="space-y-2">
           <p className="text-xs text-danger">{t.error || "保存失败，计时已保留。"}</p>
           <button type="button" className="btn-primary w-full" onClick={() => timerControls.retrySave()}>
-            重试保存
+            {t.supported.locks ? "重试保存" : "保存这条记录"}
           </button>
         </div>
       )}

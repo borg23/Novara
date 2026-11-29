@@ -2,6 +2,7 @@
 
 import { AppLink, ReadOnlyNotice, currentPath, useIdentity } from "@/components/identity";
 import { apiFetch } from "@/lib/api";
+import { focusTimer } from "@/components/focus-timer-store";
 import ThemeToggle from "@/components/theme-toggle";
 
 const LINKS: { href: string; label: string; feature?: "gpa" | "focus" }[] = [
@@ -19,6 +20,8 @@ export default function Nav() {
 
   async function logout() {
     await apiFetch("/auth/logout", { method: "POST" });
+    // 退出登录后不把计时留给下一个账号。
+    focusTimer.clearForLogout();
     window.location.href = "/login";
   }
 

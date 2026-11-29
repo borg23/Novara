@@ -2,8 +2,11 @@
 
 import { apiFetch } from "@/lib/api";
 import { AppLink, IfWritable, useIdentity } from "@/components/identity";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CITIES } from "@/lib/weather";
+import PomodoroTimer from "@/components/pomodoro-timer";
+import SelectMenu from "@/components/select-menu";
+import { fmtClock, timerControls, useFocusTimer } from "@/components/focus-timer-store";
 
 export interface Slot {
   dayOfWeek: number;
@@ -389,130 +392,197 @@ function WeatherWidget() {
 }
 
 /* ---------- 计时器 ---------- */
+function SlidersIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </svg>
+  );
+}
+
+function SampleNote({ ended, loginHref }: { ended: boolean; loginHref: string }) {
+  if (!ended) return <p className="p1-sample-note">示例模式：计时不会保存。</p>;
+  return (
+    <p className="p1-sample-note">
+      示例模式：登录后才能保存这条记录。<a href={loginHref}>用 Qoder 登录</a>
+    </p>
+  );
+}
+
 export function TimerWidget({
   assignments,
   todayTotalSec,
   refresh,
+  variant = "default",
 }: {
   assignments: AssignmentRow[];
   todayTotalSec: number;
   refresh: RefreshFn;
+  variant?: "default" | "focus";
 }) {
-  const { readOnly } = useIdentity();
-  const [assignmentId, setAssignmentId] = useState<string>("");
-  const [note, setNote] = useState("");
-  const [running, setRunning] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const { readOnly, loginHref } = useIdentity();
+  const t = useFocusTimer();
+  const focus = variant === "focus";
+  const savedAt = t.lastSavedAt;
+  const lastSavedRef = useRef(0);
+  const options = [
+    { value: "", label: "不绑定作业" },
+    ...assignments.filter((a) => a.status === "todo").map((a) => ({ value: a.id, label: a.title })),
+  ];
 
+  // 写入成功后刷新面板/账本；计时本身由模块级 store 维持，不依赖本组件挂载。
   useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [running]);
+    // 只对新的保存事件刷新一次，避免 refresh 引用变化造成重复请求。
+    if (savedAt <= 0 || savedAt === lastSavedRef.current) return;
+    lastSavedRef.current = savedAt;
+    void refresh();
+  }, [savedAt, refresh]);
 
-  async function stop() {
-    // 请求期间再次点击会重复写入 focus_sessions，入口直接拦截。
-    if (saving) return;
-    const sec = seconds;
-    if (sec < 1) return;
-    setRunning(false);
-    setError("");
-    setSaving(true);
-    try {
-      const res = await apiFetch("/focus", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assignmentId: assignmentId === "" ? null : assignmentId,
-          startedAt: new Date(Date.now() - sec * 1000).toISOString(),
-          durationSec: sec,
-          note: note.trim(),
-        }),
-      });
-      if (res.ok) {
-        // 只有确认落库后才清零，失败时保留秒数供重试。
-        setSeconds(0);
-        setNote("");
-        refresh();
-      } else {
-        setError("保存失败，计时已保留，请重试");
-      }
-    } catch {
-      setError("保存失败，计时已保留，请重试");
-    } finally {
-      setSaving(false);
+  // 已删除或已完成的历史作业不再占据绑定项。
+  useEffect(() => {
+    if (t.phase !== "idle" || !t.assignmentId || assignments.length === 0) return;
+    if (!assignments.some((a) => a.id === t.assignmentId && a.status === "todo")) {
+      timerControls.setAssignment("");
     }
-  }
+  }, [assignments, t.assignmentId, t.phase]);
 
-  const clock = (() => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-  })();
+  const modeLocked = t.phase !== "idle" || !t.ready;
+  const upRunning = t.mode === "up" && t.phase === "up" && t.running;
+  const upPaused = t.mode === "up" && t.phase === "up" && !t.running;
+  const upSettling = t.mode === "up" && t.phase === "settling";
+  const upSaveFailed = t.mode === "up" && t.phase === "saveFailed";
+  const upLabel = upRunning ? "正在专注" : upPaused ? "已暂停" : "正计时";
+  const clock = fmtClock(t.countUpSec);
 
   return (
-    <div className="space-y-2">
-      <div className="text-center">
-        <p className="font-mono text-4xl font-bold tabular-nums">{readOnly ? "--:--" : clock}</p>
-        <p className="mt-1 text-xs text-muted">今日已专注 {fmtDuration(todayTotalSec)}</p>
+    <div className={focus ? "p1-focus-timer-inner" : "space-y-2"}>
+      <div className={focus ? "p1-focus-mode-row" : undefined}>
+        <div className="p1-timer-modes" role="group" aria-label="计时模式">
+          <button
+            type="button"
+            className={t.mode === "up" ? "btn btn-primary flex-1" : "btn btn-ghost flex-1"}
+            aria-pressed={t.mode === "up"}
+            disabled={modeLocked}
+            onClick={() => timerControls.setMode("up")}
+          >
+            正计时
+          </button>
+          <button
+            type="button"
+            className={t.mode === "pomodoro" ? "btn btn-primary flex-1" : "btn btn-ghost flex-1"}
+            aria-pressed={t.mode === "pomodoro"}
+            disabled={modeLocked}
+            onClick={() => timerControls.setMode("pomodoro")}
+          >
+            番茄钟
+          </button>
+        </div>
+        {focus && t.mode === "pomodoro" && (
+          <button
+            type="button"
+            className="p1-icon-btn p1-pomo-settings-btn"
+            popoverTarget="pomodoro-settings"
+            popoverTargetAction="toggle"
+            aria-haspopup="dialog"
+            aria-controls="pomodoro-settings"
+            aria-label="时长设置"
+            title="时长设置"
+            disabled={t.phase !== "idle"}
+          >
+            <SlidersIcon />
+          </button>
+        )}
       </div>
-      {readOnly ? (
-        <p className="text-xs text-faint">公开示例为只读，登录后即可开始专注计时。</p>
+
+      {t.mode === "up" && t.notice && <p className="text-xs text-muted">{t.notice}</p>}
+      {t.mode === "pomodoro" ? (
+        <PomodoroTimer
+          assignments={assignments}
+          todayTotalSec={todayTotalSec}
+          variant={variant}
+          readOnly={readOnly}
+          loginHref={loginHref}
+        />
       ) : (
         <>
-          <select
-            className="input"
-            aria-label="绑定作业"
-            value={assignmentId}
-            onChange={(e) => setAssignmentId(e.target.value)}
-            disabled={running}
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            {t.announce}
+          </p>
+          {readOnly && <SampleNote ended={t.sampleEnded} loginHref={loginHref} />}
+          <p className={focus ? "p1-focus-cap" : "sr-only"}>{upLabel}</p>
+          <p
+            className={focus ? "p1-focus-clock" : "font-mono text-4xl font-bold tabular-nums"}
+            role="timer"
+            aria-label={`${upLabel} ${clock}`}
           >
-            <option value="">不绑定作业</option>
-            {assignments
-              .filter((a) => a.status === "todo")
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.title}
-                </option>
-              ))}
-          </select>
+            {clock}
+          </p>
+          {!focus && <p className="mt-1 text-xs text-muted">今日已专注 {fmtDuration(todayTotalSec)}</p>}
+          <div className={focus ? "p1-focus-bind" : undefined}>
+            {focus && <span>绑定：</span>}
+            <SelectMenu
+              className={focus ? "p1-focus-bind-menu" : "w-full"}
+              triggerClassName={focus ? undefined : "w-full"}
+              label="绑定作业"
+              value={t.assignmentId}
+              options={options}
+              onChange={(value) => timerControls.setAssignment(value)}
+              searchable
+              searchPlaceholder="搜索作业"
+              emptyText="没有匹配的作业"
+              disabled={upRunning || upSettling || upSaveFailed}
+            />
+          </div>
           <input
-            className="input"
+            className={focus ? "input p1-focus-note" : "input"}
             aria-label="备注"
             placeholder="备注（可选）"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
+            value={t.note}
+            onChange={(e) => timerControls.setNote(e.target.value)}
           />
-          <div className="flex gap-2">
-            {!running ? (
-              <button className="btn-primary flex-1" onClick={() => setRunning(true)} disabled={saving}>
-                {seconds > 0 ? "继续" : "开始"}
-              </button>
+          <div className={focus ? "p1-focus-controls" : "flex gap-2"}>
+            {upSettling ? (
+              <p className={focus ? "p1-pomo-summary" : "text-xs text-faint"}>保存中…</p>
+            ) : upSaveFailed ? (
+              <div className="w-full space-y-2">
+                <p className="text-xs text-danger">{t.error || "保存失败，计时已保留。"}</p>
+                <button type="button" className="btn-primary w-full" onClick={() => timerControls.retrySave()}>
+                  重试保存
+                </button>
+              </div>
             ) : (
-              <button className="btn-ghost flex-1" onClick={() => setRunning(false)}>
-                暂停
-              </button>
-            )}
-            <button className="btn-danger" onClick={stop} disabled={seconds < 1 || saving}>
-              {saving ? "保存中…" : "结束并记录"}
-            </button>
-            {!running && seconds > 0 && (
-              <button className="btn-ghost" onClick={() => setSeconds(0)} disabled={saving}>
-                清零
-              </button>
+              <>
+                {!upRunning ? (
+                  <button
+                    className="btn-primary flex-1"
+                    onClick={() => (upPaused ? timerControls.resume() : timerControls.startUp())}
+                    disabled={!t.ready}
+                  >
+                    {upPaused ? "继续" : "开始"}
+                  </button>
+                ) : (
+                  <button className="btn-ghost flex-1" onClick={() => timerControls.pause()}>
+                    暂停
+                  </button>
+                )}
+                <button className="btn-danger" onClick={() => timerControls.finishUp()} disabled={t.countUpSec < 1}>
+                  结束并记录
+                </button>
+                {upPaused && (
+                  <button className="btn-ghost" onClick={() => timerControls.clearUp()}>
+                    清零
+                  </button>
+                )}
+              </>
             )}
           </div>
-          {error && <p className="text-xs text-danger">{error}</p>}
         </>
       )}
     </div>
   );
 }
-
 /* ---------- GPA 摘要 ---------- */
 function GpaWidget({ data }: { data: WidgetData }) {
   const g = data.gpa;

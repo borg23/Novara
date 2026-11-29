@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IdentityProvider, currentPath } from "@/components/identity";
 import { ThemeProvider } from "@/components/theme-provider";
+import FocusTimerBridge from "@/components/focus-timer-bridge";
 import HomePage from "./home-page";
 import ConsoleApp from "./console";
 
@@ -94,6 +95,7 @@ export default function App() {
       requireLogin={false}
       features={{ gpa: true, gpaUpload: false, focus: true, batchImport: false, weather: false, passwordAuth: false }}
     >
+      <FocusTimerBridge />
       <ThemeProvider>
         {isConsole ? <ConsoleApp path={path} /> : path === "/" ? <HomePage /> : <UnknownPage />}
       </ThemeProvider>

@@ -743,7 +743,7 @@ input[type="radio"] {
   justify-content: space-between;
   gap: 0.5rem 1rem;
   min-block-size: 3rem;
-  padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+  padding: 0.25rem clamp(1rem, 3vw, 2.5rem);
 }
 
 .p1-crumbs ol {
@@ -960,6 +960,7 @@ input[type="radio"] {
 @media (pointer: coarse) {
   .p1-topbar-inner {
     min-block-size: 3.75rem;
+    padding-block: 0.5rem;
   }
 
   .p1-crumbs a {
@@ -1605,7 +1606,7 @@ input[type="radio"] {
   .p1-topbar-inner {
     flex-wrap: nowrap;
     align-items: center;
-    padding-block: 0.5rem;
+    padding-block: 0.25rem;
   }
 
   .p1-crumbs {

@@ -395,6 +395,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   const [note, setNote] = useState("");
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -404,27 +405,36 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   }, [running]);
 
   async function stop() {
-    setRunning(false);
+    // 请求期间再次点击会重复写入 focus_sessions，入口直接拦截。
+    if (saving) return;
     const sec = seconds;
     if (sec < 1) return;
+    setRunning(false);
     setError("");
-    const res = await apiFetch("/focus", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        assignmentId: assignmentId === "" ? null : assignmentId,
-        startedAt: new Date(Date.now() - sec * 1000).toISOString(),
-        durationSec: sec,
-        note: note.trim(),
-      }),
-    });
-    if (res.ok) {
-      // 只有确认落库后才清零，失败时保留秒数供重试。
-      setSeconds(0);
-      setNote("");
-      refresh();
-    } else {
+    setSaving(true);
+    try {
+      const res = await apiFetch("/focus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assignmentId: assignmentId === "" ? null : assignmentId,
+          startedAt: new Date(Date.now() - sec * 1000).toISOString(),
+          durationSec: sec,
+          note: note.trim(),
+        }),
+      });
+      if (res.ok) {
+        // 只有确认落库后才清零，失败时保留秒数供重试。
+        setSeconds(0);
+        setNote("");
+        refresh();
+      } else {
+        setError("保存失败，计时已保留，请重试");
+      }
+    } catch {
       setError("保存失败，计时已保留，请重试");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -469,7 +479,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
           />
           <div className="flex gap-2">
             {!running ? (
-              <button className="btn-primary flex-1" onClick={() => setRunning(true)}>
+              <button className="btn-primary flex-1" onClick={() => setRunning(true)} disabled={saving}>
                 {seconds > 0 ? "继续" : "开始"}
               </button>
             ) : (
@@ -477,11 +487,11 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
                 暂停
               </button>
             )}
-            <button className="btn-danger" onClick={stop} disabled={seconds < 1}>
-              结束并记录
+            <button className="btn-danger" onClick={stop} disabled={seconds < 1 || saving}>
+              {saving ? "保存中…" : "结束并记录"}
             </button>
             {!running && seconds > 0 && (
-              <button className="btn-ghost" onClick={() => setSeconds(0)}>
+              <button className="btn-ghost" onClick={() => setSeconds(0)} disabled={saving}>
                 清零
               </button>
             )}

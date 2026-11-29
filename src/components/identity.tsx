@@ -137,13 +137,13 @@ export function ReadOnlyNotice() {
   if (!ready || account) return null;
   if (invalid) {
     return (
-      <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-center text-sm text-red-700">
+      <div className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-center text-sm text-danger">
         登录状态校验失败，请刷新页面重试
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-center text-sm text-indigo-800">
+    <div className="flex flex-wrap items-center justify-center gap-2 border-b border-accent/30 bg-accent/10 px-4 py-2 text-center text-sm text-accent-strong">
       <span>当前浏览的是公开示例数据，内容为只读。</span>
       <a href={loginHref} className="font-medium underline">
         登录后即可创建与编辑

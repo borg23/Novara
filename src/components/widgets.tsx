@@ -395,6 +395,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   const [note, setNote] = useState("");
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!running) return;
@@ -405,8 +406,8 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   async function stop() {
     setRunning(false);
     const sec = seconds;
-    setSeconds(0);
     if (sec < 1) return;
+    setError("");
     const res = await apiFetch("/focus", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -418,8 +419,12 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
       }),
     });
     if (res.ok) {
+      // 只有确认落库后才清零，失败时保留秒数供重试。
+      setSeconds(0);
       setNote("");
       refresh();
+    } else {
+      setError("保存失败，计时已保留，请重试");
     }
   }
 
@@ -481,6 +486,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
               </button>
             )}
           </div>
+          {error && <p className="text-xs text-danger">{error}</p>}
         </>
       )}
     </div>

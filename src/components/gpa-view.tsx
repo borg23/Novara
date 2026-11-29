@@ -37,7 +37,7 @@ interface ParsedRow {
 const STATUS_TEXT: Record<string, string> = { planned: "计划中", in_progress: "在读", completed: "已完成" };
 
 export default function GpaView() {
-  const { readOnly } = useIdentity();
+  const { readOnly, features } = useIdentity();
   const [courses, setCourses] = useState<Course[]>([]);
   const [summary, setSummary] = useState<GpaSummary | null>(null);
   const [preview, setPreview] = useState<{ rows: ParsedRow[]; summary: GpaSummary; hasError: boolean } | null>(null);
@@ -145,6 +145,7 @@ export default function GpaView() {
         </div>
       )}
 
+      {features.gpaUpload && (
       <IfWritable>
       <div className="card mb-5 p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -206,6 +207,7 @@ export default function GpaView() {
         )}
       </div>
       </IfWritable>
+      )}
 
       <div className="card overflow-x-auto p-4">
         <p className="mb-3 text-sm font-semibold">

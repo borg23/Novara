@@ -776,8 +776,42 @@ export function application(deps: AppDeps) {
     },
     {
       pattern: /^\/focus$/,
-      allow: ["GET"],
-      run: async () => {
+      allow: ["GET", "POST"],
+      run: async (_matches, _url, request) => {
+        if (request.method === "POST") {
+          requireWriter();
+          const target = await owner();
+          const body = await readBody(request);
+          const duration = Number(body.durationSec);
+          if (!Number.isInteger(duration) || duration < 1 || duration > 86400) {
+            throw new AppFailure(400, "时长无效");
+          }
+          let assignmentId: string | null = null;
+          if (body.assignmentId !== undefined && body.assignmentId !== null && body.assignmentId !== "") {
+            const raw = String(body.assignmentId);
+            if (!isUuid(raw)) throw new AppFailure(400, "所选作业不存在");
+            const found = await read(
+              db.from("assignments").select("id").eq("id", raw).eq("user_id", target.id).limit(1)
+            );
+            if (found.length === 0) throw new AppFailure(400, "所选作业不存在");
+            assignmentId = raw;
+          }
+          let started = deps.now();
+          if (body.startedAt !== undefined && body.startedAt !== null && body.startedAt !== "") {
+            const parsed = new Date(String(body.startedAt));
+            if (!Number.isNaN(parsed.getTime())) started = parsed;
+          }
+          const row: Row = {
+            id: deps.newId(),
+            user_id: target.id,
+            assignment_id: assignmentId,
+            started_at: started.toISOString(),
+            duration_sec: duration,
+            note: readText(body.note),
+          };
+          await write(db.from("focus_sessions").insert(row));
+          return respond({ id: row.id });
+        }
         const target = await owner();
         const [rows, assignments] = await Promise.all([
           read(

@@ -60,7 +60,7 @@ export default function App() {
     <IdentityProvider
       loginHref={loginHref}
       requireLogin={false}
-      features={{ gpa: true, focus: true, batchImport: true, weather: false, passwordAuth: false }}
+      features={{ gpa: true, gpaUpload: false, focus: true, batchImport: false, weather: false, passwordAuth: false }}
     >
       <ThemeProvider>
         {isConsole ? <ConsoleApp path={path} /> : path === "/" ? <HomePage /> : <UnknownPage />}

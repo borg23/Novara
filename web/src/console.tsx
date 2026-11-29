@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AppLink, ReadOnlyNotice, useIdentity } from "@/components/identity";
-import { apiList } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import ThemeToggle from "@/components/theme-toggle";
 import Panel from "@/components/panel";
 import HomeworkView from "@/components/homework-view";
 import CoursesView from "@/components/courses-view";
 import GpaView from "@/components/gpa-view";
 import FocusView from "@/components/focus-view";
+import { decodePathSegment } from "./router";
 
 const NAV = [
   { href: "/console/", label: "面板", key: "/console" },
@@ -25,7 +26,19 @@ function isActive(path: string, key: string): boolean {
 
 function courseDetailId(path: string): string | null {
   const m = /^\/console\/courses\/([^/]+)$/.exec(path);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  // 畸形百分号编码返回 null，直接落到 404，不让 URIError 冒泡成白屏。
+  return decodePathSegment(m[1]);
+}
+
+// CourseDetail 专用：把非 2xx 当作失败，避免 apiList 静默返回空数组。
+async function fetchList<T>(path: string, key: string): Promise<T[]> {
+  const res = await apiFetch(path);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as T[] | Record<string, unknown> | null;
+  if (Array.isArray(data)) return data as T[];
+  const rows = (data as Record<string, unknown> | null)?.[key];
+  return Array.isArray(rows) ? (rows as T[]) : [];
 }
 
 function breadcrumb(path: string): string[] {
@@ -203,17 +216,25 @@ function CourseDetail({ id }: { id: string }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    const [courses, allAssignments, allExams] = await Promise.all([
-      apiList<Course>("/courses", "courses"),
-      apiList<Assignment>("/assignments", "assignments"),
-      apiList<Exam>("/exams", "exams"),
-    ]);
-    setCourse(courses.find((c) => c.id === id) ?? null);
-    setAssignments(allAssignments.filter((a) => a.courseId === id));
-    setExams(allExams.filter((x) => x.courseId === id));
-    setLoading(false);
+    setLoading(true);
+    setError("");
+    try {
+      const [courses, allAssignments, allExams] = await Promise.all([
+        fetchList<Course>("/courses", "courses"),
+        fetchList<Assignment>("/assignments", "assignments"),
+        fetchList<Exam>("/exams", "exams"),
+      ]);
+      setCourse(courses.find((c) => c.id === id) ?? null);
+      setAssignments(allAssignments.filter((a) => a.courseId === id));
+      setExams(allExams.filter((x) => x.courseId === id));
+    } catch {
+      setError("课程数据加载失败，请检查网络后重试");
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -221,6 +242,19 @@ function CourseDetail({ id }: { id: string }) {
   }, [refresh]);
 
   if (loading) return <p className="py-12 text-center text-sm text-faint">课程加载中…</p>;
+
+  if (error) {
+    return (
+      <div className="card p-8 text-center">
+        <h1 className="text-xl font-bold">课程加载失败</h1>
+        <p className="mt-2 text-sm text-danger">{error}</p>
+        <button className="btn-primary mt-4" onClick={() => refresh()}>
+          重试
+        </button>
+      </div>
+    );
+  }
+
   if (!course) return <NotFoundCard />;
 
   return (

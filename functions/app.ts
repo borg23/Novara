@@ -782,6 +782,24 @@ export function application(deps: AppDeps) {
           requireWriter();
           const target = await owner();
           const body = await readBody(request);
+          if (body.ownerUserId !== undefined && body.ownerUserId !== null && body.ownerUserId !== "") {
+            if (String(body.ownerUserId) !== target.id) {
+              throw new AppFailure(403, "身份已变化，未保存");
+            }
+          }
+          let clientId: string | null = null;
+          if (body.idempotencyKey !== undefined && body.idempotencyKey !== null && body.idempotencyKey !== "") {
+            const raw = String(body.idempotencyKey);
+            if (!isUuid(raw)) throw new AppFailure(400, "幂等键无效");
+            clientId = raw;
+            const existing = await read(
+              db.from("focus_sessions").select("id,user_id").eq("id", clientId).limit(1)
+            );
+            if (existing.length > 0) {
+              if (str(existing[0].user_id) !== target.id) throw new AppFailure(409, "幂等键冲突");
+              return respond({ id: clientId });
+            }
+          }
           const duration = Number(body.durationSec);
           if (!Number.isInteger(duration) || duration < 1 || duration > 86400) {
             throw new AppFailure(400, "时长无效");
@@ -802,14 +820,26 @@ export function application(deps: AppDeps) {
             if (!Number.isNaN(parsed.getTime())) started = parsed;
           }
           const row: Row = {
-            id: deps.newId(),
+            id: clientId ?? deps.newId(),
             user_id: target.id,
             assignment_id: assignmentId,
             started_at: started.toISOString(),
             duration_sec: duration,
             note: readText(body.note),
           };
-          await write(db.from("focus_sessions").insert(row));
+          try {
+            await write(db.from("focus_sessions").insert(row));
+          } catch (error) {
+            if (!clientId) throw error;
+            const existing = await read(
+              db.from("focus_sessions").select("id,user_id").eq("id", clientId).limit(1)
+            );
+            if (existing.length > 0) {
+              if (str(existing[0].user_id) !== target.id) throw new AppFailure(409, "幂等键冲突");
+              return respond({ id: clientId });
+            }
+            throw error;
+          }
           return respond({ id: row.id });
         }
         const target = await owner();

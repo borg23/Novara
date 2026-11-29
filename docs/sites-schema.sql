@@ -99,6 +99,8 @@ CREATE TABLE app.exams (
 );
 CREATE INDEX exams_user_date_idx ON app.exams (user_id, exam_date);
 
+-- /focus POST 的幂等键直接复用 id：客户端在计时结束时生成 UUID，重试与多标签复用同一值；
+-- 主键唯一约束保证同键只有一行，因此不新增列或额外索引。
 CREATE TABLE app.focus_sessions (
   id            uuid PRIMARY KEY,
   user_id       uuid NOT NULL REFERENCES app.users (id),

@@ -29,6 +29,8 @@ interface PendingRecord {
   startedAt: string;
   durationSec: number;
   natural: boolean;
+  /** 服务端幂等键，同时用作 focus_sessions.id；重试必须复用同一个值。 */
+  clientId: string;
 }
 
 interface InternalState {
@@ -129,6 +131,20 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function readStoredSettings(): TimerSettings {
@@ -247,6 +263,10 @@ function parseStored(raw: string | null): StoredTimer | null {
               startedAt: data.pending.startedAt,
               durationSec: clampInt(data.pending.durationSec, 1, 86400, 60),
               natural: data.pending.natural === true,
+              clientId:
+                typeof data.pending.clientId === "string" && data.pending.clientId !== ""
+                  ? data.pending.clientId
+                  : newIdempotencyKey(),
             }
           : null,
       error: typeof data.error === "string" ? data.error : "",
@@ -513,6 +533,7 @@ class FocusTimerStore {
       startedAt: new Date(this.now - duration * 1000).toISOString(),
       durationSec: duration,
       natural: false,
+      clientId: newIdempotencyKey(),
     };
     this.state.phase = "settling";
     this.state.running = false;
@@ -632,6 +653,7 @@ class FocusTimerStore {
       startedAt: new Date(start).toISOString(),
       durationSec: duration,
       natural,
+      clientId: newIdempotencyKey(),
     };
     this.state.phase = "settling";
     this.state.running = false;
@@ -1137,6 +1159,8 @@ private async savePending(pending: PendingRecord, manual = false) {
               startedAt: pending.startedAt,
               durationSec: Math.min(86400, Math.max(1, Math.round(pending.durationSec))),
               note: this.state.note.trim(),
+              ownerUserId: owner || undefined,
+              idempotencyKey: pending.clientId,
             }),
           });
           return res.ok ? "saved" : "failed";

@@ -742,7 +742,7 @@ input[type="radio"] {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  min-block-size: 4rem;
+  min-block-size: 3rem;
   padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
 }
 
@@ -772,7 +772,7 @@ input[type="radio"] {
 .p1-crumbs a {
   display: inline-flex;
   align-items: center;
-  min-block-size: 3rem;
+  min-block-size: 2rem;
   color: rgb(var(--color-muted));
   text-decoration: none;
 }
@@ -834,7 +834,7 @@ input[type="radio"] {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-block-size: 3rem;
+  min-block-size: 2rem;
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--p1-field-line);
   border-radius: 6px;
@@ -935,8 +935,8 @@ input[type="radio"] {
 .p1-icon-btn {
   display: inline-grid;
   place-items: center;
-  inline-size: 3rem;
-  block-size: 3rem;
+  inline-size: 2rem;
+  block-size: 2rem;
   padding: 0;
   border: 1px solid var(--p1-field-line);
   border-radius: 6px;
@@ -954,6 +954,26 @@ input[type="radio"] {
 .p1-icon-btn svg {
   inline-size: 1.25rem;
   block-size: 1.25rem;
+}
+
+/* 触屏才需要 44px 目标；鼠标下保持紧凑，避免顶栏无谓增厚。 */
+@media (pointer: coarse) {
+  .p1-topbar-inner {
+    min-block-size: 3.75rem;
+  }
+
+  .p1-crumbs a {
+    min-block-size: 2.75rem;
+  }
+
+  .p1-account-btn {
+    min-block-size: 2.75rem;
+  }
+
+  .p1-icon-btn {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
 }
 
 .p1-theme-menu {

@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   --color-paper: 245 242 235;
   --color-surface: 255 255 255;
   --color-surface-soft: 250 250 249;
@@ -26,6 +27,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --color-paper: 28 25 23;
   --color-surface: 41 37 36;
   --color-surface-soft: 41 37 36;
@@ -46,6 +48,16 @@
   --color-danger-solid: 220 38 38;
   --color-danger-solid-strong: 185 28 28;
   --color-overlay: 0 0 0;
+}
+
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 2px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: rgb(var(--color-accent));
 }
 
 @layer base {
@@ -75,7 +87,7 @@
     @apply btn bg-danger-solid text-white hover:bg-danger-solid-strong;
   }
   .input {
-    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent-soft;
+    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm outline-none transition-colors focus:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-muted;

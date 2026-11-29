@@ -237,7 +237,7 @@ input[type="radio"] {
   background-color: rgb(var(--color-paper));
 }
 
-[popover] {
+:where([popover]) {
   margin: 0;
   padding: 0;
   border: 1px solid rgb(var(--color-line));
@@ -847,11 +847,12 @@ input[type="radio"] {
 }
 
 .p1-account-name {
-  max-inline-size: 9rem;
-  overflow: hidden;
+  max-inline-size: min(12rem, calc(100dvw - 9rem));
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   font-size: 1rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: start;
+  white-space: normal;
 }
 
 .p1-account-prefix {

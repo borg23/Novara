@@ -124,14 +124,14 @@ function TodayTasks({ data, refresh }: { data: WidgetData; refresh: RefreshFn })
   return (
     <div className="space-y-2">
       <IfWritable>
-        <form onSubmit={add} className="flex gap-2">
+        <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
           <input
-            className="input"
+            className="input min-w-0"
             placeholder="添加今日任务…"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
-          <button type="submit" className="btn-primary shrink-0">
+          <button type="submit" className="btn-primary w-full shrink-0 sm:w-auto">
             添加
           </button>
         </form>
@@ -139,15 +139,15 @@ function TodayTasks({ data, refresh }: { data: WidgetData; refresh: RefreshFn })
       {list.length === 0 && <p className="text-sm text-faint">今天没有待办任务</p>}
       <ul className="space-y-1">
         {list.map((t) => (
-          <li key={t.id} className="group flex items-center gap-2 text-sm">
+          <li key={t.id} className="group flex flex-wrap items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={t.status === "done"}
               disabled={readOnly}
               onChange={() => toggle(t)}
-              className="h-4 w-4 accent-accent"
+              className="h-4 w-4 shrink-0 accent-accent"
             />
-            <span className="flex-1">{t.title}</span>
+            <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">{t.title}</span>
             {t.dueDate && t.dueDate < today && <span className="text-xs text-danger">已逾期</span>}
             <IfWritable>
               <button onClick={() => del(t.id)} className="hidden text-faint hover:text-danger group-hover:block">
@@ -180,26 +180,26 @@ function HomeworkWidget({ data, refresh }: { data: WidgetData; refresh: RefreshF
       {todayList.length === 0 && <p className="text-sm text-faint">今天没有到期的作业</p>}
       <ul className="space-y-1">
         {todayList.map((a) => (
-          <li key={a.id} className="flex items-center gap-2 text-sm">
+          <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={a.status === "done"}
               disabled={readOnly}
               onChange={() => toggle(a)}
-              className="h-4 w-4 accent-accent"
+              className="h-4 w-4 shrink-0 accent-accent"
             />
-            <span className="flex-1">{a.title}</span>
+            <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">{a.title}</span>
             {a.courseName && (
-              <span className="badge text-ink" style={{ backgroundColor: `${a.courseColor ?? "#6366f1"}22` }}>
+              <span className="badge max-w-full min-w-0 [overflow-wrap:anywhere] whitespace-normal text-center text-ink" style={{ backgroundColor: `${a.courseColor ?? "#6366f1"}22` }}>
                 {a.courseName}
               </span>
             )}
           </li>
         ))}
       </ul>
-      <div className="flex items-center justify-between border-t border-line-soft pt-2 text-xs text-muted">
-        <span>未来 {upcoming} 项待完成作业</span>
-        <AppLink href={sectionHref("/homework")} className="font-medium text-accent hover:underline">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-line-soft pt-2 text-xs text-muted">
+        <span className="min-w-0 [overflow-wrap:anywhere]">未来 {upcoming} 项待完成作业</span>
+        <AppLink href={sectionHref("/homework")} className="min-w-0 [overflow-wrap:anywhere] font-medium text-accent hover:underline">
           前往作业管理
         </AppLink>
       </div>
@@ -253,7 +253,7 @@ function CalendarWidget({ data }: { data: WidgetData }) {
             <button
               key={ds}
               onClick={() => setSelected(selected === ds ? null : ds)}
-              className={`relative rounded-lg py-1 transition-colors hover:bg-accent-soft ${
+              className={`relative rounded-[6px] py-1 transition-colors hover:bg-accent-soft ${
                 ds === today ? "calendar-today bg-accent-solid hover:bg-accent-solid" : ds === selected ? "bg-accent-soft" : ""
               }`}
             >
@@ -276,7 +276,7 @@ function CalendarWidget({ data }: { data: WidgetData }) {
           ) : (
             <ul className="space-y-0.5">
               {selectedList.map((a) => (
-                <li key={a.id} className="truncate">
+                <li key={a.id} className="[overflow-wrap:anywhere]">
                   · {a.title}
                 </li>
               ))}
@@ -310,8 +310,8 @@ function ScheduleWidget({ data }: { data: WidgetData }) {
               style={{ backgroundColor: s.course.color }}
             />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{s.course.name}</p>
-              <p className="text-xs text-muted">
+              <p className="[overflow-wrap:anywhere] font-medium">{s.course.name}</p>
+              <p className="[overflow-wrap:anywhere] text-xs text-muted">
                 {s.startTime} - {s.endTime}
                 {s.location ? ` · ${s.location}` : ""}
               </p>
@@ -371,16 +371,16 @@ function WeatherWidget() {
       {weather?.error && <p className="text-sm text-danger">{weather.error}</p>}
       {weather?.current && (
         <>
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold">{weather.current.temp}°</span>
-            <span className="text-sm text-muted">{weather.current.text}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere] text-sm text-muted">{weather.current.text}</span>
             {weather.current.wind !== undefined && weather.current.wind !== "" && (
-              <span className="text-xs text-faint">风 {weather.current.wind} 级</span>
+              <span className="[overflow-wrap:anywhere] text-xs text-faint">风 {weather.current.wind} 级</span>
             )}
           </div>
           <div className="grid grid-cols-3 gap-1 text-center text-xs">
             {(weather.daily ?? []).slice(0, 3).map((d) => (
-              <div key={d.date} className="rounded-xl bg-surface-soft py-1.5">
+              <div key={d.date} className="min-w-0 [overflow-wrap:anywhere] rounded-[10px] bg-surface-soft py-1.5">
                 <p className="text-muted">{d.date.slice(5).replace("-", "/")}</p>
                 <p className="font-medium">{d.text}</p>
                 <p className="text-muted">

@@ -27,21 +27,21 @@ export default function Nav() {
 
   return (
     <header className="border-b border-line bg-surface/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <AppLink href="/" className="text-lg font-bold tracking-tight">
             Novara
           </AppLink>
           {ready && account && (
-            <nav className="flex items-center gap-1 text-sm">
+            <nav className="flex flex-wrap items-center gap-1 text-sm">
               {links.map((l) => (
                 <AppLink
                   key={l.href}
                   href={l.href}
                   className={
                     path === l.href
-                      ? "rounded-lg bg-accent-soft px-3 py-1.5 font-medium text-accent-strong"
-                      : "rounded-lg px-3 py-1.5 text-muted hover:bg-surface-hover hover:text-ink"
+                      ? "rounded-[6px] bg-accent-soft px-3 py-1.5 font-medium text-accent-strong"
+                      : "rounded-[6px] px-3 py-1.5 text-muted hover:bg-surface-hover hover:text-ink"
                   }
                 >
                   {l.label}
@@ -51,8 +51,8 @@ export default function Nav() {
           )}
         </div>
         {!ready ? null : account ? (
-          <div className="flex items-center gap-3 text-sm">
-            <span className="text-muted">{account.displayName}</span>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">
+            <span className="min-w-0 [overflow-wrap:anywhere] text-muted">{account.displayName}</span>
             <ThemeToggle />
             {features.passwordAuth && (
               <button onClick={logout} className="btn-ghost !px-2.5 !py-1">

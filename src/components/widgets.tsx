@@ -243,7 +243,7 @@ function CalendarWidget({ data }: { data: WidgetData }) {
             <button
               key={ds}
               onClick={() => setSelected(selected === ds ? null : ds)}
-              className={`relative rounded-md py-1 transition-colors hover:bg-accent-soft ${
+              className={`relative rounded-lg py-1 transition-colors hover:bg-accent-soft ${
                 ds === today ? "bg-accent-solid text-white hover:bg-accent-solid" : ds === selected ? "bg-accent-soft" : ""
               }`}
             >
@@ -366,7 +366,7 @@ function WeatherWidget() {
           </div>
           <div className="grid grid-cols-3 gap-1 text-center text-xs">
             {(weather.daily ?? []).slice(0, 3).map((d) => (
-              <div key={d.date} className="rounded-lg bg-surface-soft py-1.5">
+              <div key={d.date} className="rounded-xl bg-surface-soft py-1.5">
                 <p className="text-muted">{d.date.slice(5).replace("-", "/")}</p>
                 <p className="font-medium">{d.text}</p>
                 <p className="text-muted">

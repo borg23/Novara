@@ -1,8 +1,8 @@
 "use client";
 
-import { useIdentity } from "@/components/identity";
-import ThemeToggle from "@/components/theme-toggle";
 import { longDate, todayISO } from "./date";
+import AccountMenu from "./account-menu";
+import ThemeMenu from "./theme-menu";
 
 const SAMPLE = [
   { key: "math", time: "08:20", title: "高等数学 · 二阶偏导", meta: "09:55 下课 · 教三 401", marker: "muted", due: false },
@@ -25,8 +25,6 @@ const MODULES = [
 ];
 
 export default function HomePage() {
-  const { account, loginHref, ready } = useIdentity();
-
   return (
     <div className="p1-shell">
       <a className="p1-skip" href="#main-content">
@@ -45,18 +43,8 @@ export default function HomePage() {
             <a href="#modules">模块</a>
           </nav>
           <div className="p1-home-actions">
-            <span className="p1-theme">
-              <ThemeToggle />
-            </span>
-            <a className="btn btn-ghost" href="/console/">
-              控制台
-            </a>
-            {ready && !account && (
-              <a className="btn btn-primary" href={loginHref}>
-                用 Qoder 登录
-              </a>
-            )}
-            {account && <span className="p1-account-chip">{account.displayName || "已登录"}</span>}
+            <ThemeMenu />
+            <AccountMenu />
           </div>
         </div>
       </header>

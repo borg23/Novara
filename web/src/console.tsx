@@ -1,23 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { AppLink, ReadOnlyNotice, useIdentity } from "@/components/identity";
-import { apiFetch } from "@/lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIdentity } from "@/components/identity";
 import ThemeToggle from "@/components/theme-toggle";
-import Panel from "@/components/panel";
 import HomeworkView from "@/components/homework-view";
 import CoursesView from "@/components/courses-view";
 import GpaView from "@/components/gpa-view";
 import FocusView from "@/components/focus-view";
 import { decodePathSegment } from "./router";
+import { fetchList } from "./data";
+import TodayView from "./today";
+import { shortDate, todayISO } from "./date";
 
 const NAV = [
-  { href: "/console/", label: "面板", key: "/console" },
+  { href: "/console/", label: "今天", key: "/console" },
   { href: "/console/homework/", label: "作业", key: "/console/homework" },
   { href: "/console/courses/", label: "课程", key: "/console/courses" },
   { href: "/console/gpa/", label: "GPA", key: "/console/gpa" },
   { href: "/console/focus/", label: "专注", key: "/console/focus" },
 ];
+
+const CRUMB_HREF: Record<string, string> = {
+  作业: "/console/homework/",
+  课程: "/console/courses/",
+  GPA: "/console/gpa/",
+  专注: "/console/focus/",
+};
 
 function isActive(path: string, key: string): boolean {
   if (key === "/console") return path === "/console";
@@ -31,33 +39,59 @@ function courseDetailId(path: string): string | null {
   return decodePathSegment(m[1]);
 }
 
-// CourseDetail 专用：把非 2xx 当作失败，避免 apiList 静默返回空数组。
-async function fetchList<T>(path: string, key: string): Promise<T[]> {
-  const res = await apiFetch(path);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = (await res.json()) as T[] | Record<string, unknown> | null;
-  if (Array.isArray(data)) return data as T[];
-  const rows = (data as Record<string, unknown> | null)?.[key];
-  return Array.isArray(rows) ? (rows as T[]) : [];
+function breadcrumb(path: string): { label: string; href?: string }[] {
+  if (path === "/console") {
+    return [
+      { label: "控制台", href: "/console/" },
+      { label: "今天" },
+    ];
+  }
+  const segment = path.split("/")[2] ?? "";
+  if (segment === "courses" && courseDetailId(path)) {
+    return [
+      { label: "控制台", href: "/console/" },
+      { label: "课程", href: "/console/courses/" },
+      { label: "课程详情" },
+    ];
+  }
+  const map: Record<string, string> = { homework: "作业", courses: "课程", gpa: "GPA", focus: "专注" };
+  return [
+    { label: "控制台", href: "/console/" },
+    { label: map[segment] ?? "未知页面" },
+  ];
 }
 
-function breadcrumb(path: string): string[] {
-  if (path === "/console") return ["控制台", "面板"];
-  const segment = path.split("/")[2] ?? "";
-  const map: Record<string, string> = {
-    homework: "作业",
-    courses: "课程",
-    gpa: "GPA",
-    focus: "专注",
-  };
-  if (segment === "courses" && courseDetailId(path)) return ["控制台", "课程", "课程详情"];
-  return ["控制台", map[segment] ?? "未知页面"];
+function isPopoverOpen(el: HTMLElement): boolean {
+  try {
+    return el.matches(":popover-open");
+  } catch {
+    return false;
+  }
+}
+
+function ConsoleNotice() {
+  const { account, ready, invalid, loginHref } = useIdentity();
+  if (!ready || account) return null;
+  if (invalid) {
+    return (
+      <p className="p1-notice p1-notice-error" role="alert">
+        登录状态校验失败，请刷新页面重试。
+      </p>
+    );
+  }
+  return (
+    <p className="p1-notice">
+      当前为只读示例数据。<a href={loginHref}>登录后可创建与编辑</a>。
+    </p>
+  );
 }
 
 function AccountMenu() {
   const { account, ready, loginHref } = useIdentity();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   async function logout() {
     setBusy(true);
@@ -75,87 +109,215 @@ function AccountMenu() {
     }
   }
 
+  useEffect(() => {
+    const menu = menuRef.current;
+    const btn = btnRef.current;
+    if (!menu || !btn) return;
+
+    const sync = () => btn.setAttribute("aria-expanded", isPopoverOpen(menu) ? "true" : "false");
+    const onToggle = () => {
+      sync();
+      if (isPopoverOpen(menu)) {
+        requestAnimationFrame(() => {
+          menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+        });
+      }
+    };
+    const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    const onKey = (e: KeyboardEvent) => {
+      const list = items();
+      if (list.length === 0) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        menu.hidePopover();
+        btn.focus();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault();
+      const index = list.indexOf(document.activeElement as HTMLElement);
+      let next = 0;
+      if (e.key === "ArrowDown") next = index < 0 ? 0 : (index + 1) % list.length;
+      else if (e.key === "ArrowUp") next = index <= 0 ? list.length - 1 : index - 1;
+      else if (e.key === "End") next = list.length - 1;
+      list[next]?.focus();
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget as Node | null;
+      if (next && !menu.contains(next) && next !== btn) menu.hidePopover();
+    };
+
+    menu.addEventListener("toggle", onToggle);
+    menu.addEventListener("keydown", onKey);
+    menu.addEventListener("focusout", onFocusOut);
+    return () => {
+      menu.removeEventListener("toggle", onToggle);
+      menu.removeEventListener("keydown", onKey);
+      menu.removeEventListener("focusout", onFocusOut);
+    };
+  }, [ready]);
+
   if (!ready) return null;
 
-  if (!account) {
-    return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="hidden text-muted sm:inline">未登录 · 只读示例</span>
-        <AppLink href={loginHref} className="btn-primary !px-3 !py-1.5 text-xs">
-          用 Qoder 登录
-        </AppLink>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-      <span className="text-muted">Qoder 账号：{account.displayName || "已登录"}</span>
-      <button className="btn-ghost !px-2.5 !py-1.5 text-xs" onClick={logout} disabled={busy}>
-        {busy ? "退出中…" : "退出登录"}
+    <div className="p1-account">
+      <button
+        ref={btnRef}
+        id="account-btn"
+        type="button"
+        className="p1-account-btn"
+        popoverTarget="account-menu"
+        popoverTargetAction="toggle"
+        aria-haspopup="menu"
+        aria-controls="account-menu"
+        aria-expanded="false"
+      >
+        <span className="p1-account-name">{account ? account.displayName || "已登录" : "未登录"}</span>
+        <span className="p1-chevron" aria-hidden="true" />
       </button>
-      {error && <span className="text-xs text-danger">{error}</span>}
+
+      <div
+        ref={menuRef}
+        id="account-menu"
+        className="p1-account-menu"
+        popover="auto"
+        role="menu"
+        aria-labelledby="account-btn"
+      >
+        <p className="p1-menu-label" role="none">
+          {account ? "Qoder 账号" : "当前为匿名只读"}
+        </p>
+        {account ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="p1-menu-item"
+            onClick={logout}
+            disabled={busy}
+          >
+            {busy ? "退出中…" : "退出登录"}
+          </button>
+        ) : (
+          <>
+            <a role="menuitem" className="p1-menu-item" href={loginHref}>
+              用 Qoder 登录
+            </a>
+            <a role="menuitem" className="p1-menu-item" href="/console/homework/">
+              浏览作业示例
+            </a>
+          </>
+        )}
+        {error && (
+          <p className="p1-menu-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
 function ConsoleShell({ path, children }: { path: string; children: React.ReactNode }) {
   const crumbs = breadcrumb(path);
+  const navRef = useRef<HTMLUListElement>(null);
+  const navBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = navBtnRef.current;
+    if (!nav) return;
+    const mq = window.matchMedia("(max-width: 899px)");
+    const sync = () => {
+      if (mq.matches) {
+        nav.setAttribute("popover", "auto");
+      } else {
+        nav.removeAttribute("popover");
+        btn?.setAttribute("aria-expanded", "false");
+      }
+    };
+    sync();
+    const onToggle = () => btn?.setAttribute("aria-expanded", isPopoverOpen(nav) ? "true" : "false");
+    mq.addEventListener("change", sync);
+    nav.addEventListener("toggle", onToggle);
+    return () => {
+      mq.removeEventListener("change", sync);
+      nav.removeEventListener("toggle", onToggle);
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-paper text-ink md:flex">
-      <aside className="border-b border-line bg-surface-soft/50 md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between px-4 py-4">
-          <AppLink href="/console/" className="text-lg font-bold tracking-tight">
-            Novara
-          </AppLink>
-          <span className="badge bg-accent-soft text-accent-strong">控制台</span>
+    <div className="p1-console">
+      <a className="p1-skip" href="#main-content">
+        跳到主要内容
+      </a>
+
+      <aside className="p1-rail">
+        <div className="p1-rail-head">
+          <a className="p1-brand" href="/console/">
+            <span className="p1-mark" aria-hidden="true" />
+            <span>Novara</span>
+          </a>
+          <button
+            ref={navBtnRef}
+            type="button"
+            className="p1-nav-btn"
+            popoverTarget="console-nav"
+            popoverTargetAction="toggle"
+            aria-controls="console-nav"
+            aria-expanded="false"
+          >
+            菜单
+          </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 text-sm md:mt-2 md:flex-col md:overflow-visible">
-          {NAV.map((item) => (
-            <AppLink
-              key={item.href}
-              href={item.href}
-              className={
-                isActive(path, item.key)
-                  ? "shrink-0 rounded-lg bg-accent-soft px-3 py-2 font-medium text-accent-strong"
-                  : "shrink-0 rounded-lg px-3 py-2 text-muted hover:bg-surface-hover"
-              }
-            >
-              {item.label}
-            </AppLink>
-          ))}
+        <nav aria-label="控制台">
+          <ul ref={navRef} id="console-nav" className="p1-nav-list">
+            {NAV.map((item) => (
+              <li key={item.href}>
+                <a href={item.href} aria-current={isActive(path, item.key) ? "page" : undefined}>
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
         </nav>
-        <div className="hidden border-t border-line px-4 py-4 text-xs text-faint md:block">
-          <p>示例数据免登录可看，写操作需登录。</p>
-          <div className="mt-3">
-            <ThemeToggle />
-          </div>
+        <div className="p1-rail-foot">
+          <p>示例只读，登录后可编辑。</p>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              {crumbs.map((c, i) => (
-                <span key={c + i} className="flex items-center gap-2">
-                  {i > 0 && <span className="text-faint">/</span>}
-                  <span className={i === crumbs.length - 1 ? "font-medium" : "text-muted"}>{c}</span>
-                </span>
-              ))}
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="md:hidden">
+      <div className="p1-main-col">
+        <header className="p1-topbar">
+          <div className="p1-topbar-inner">
+            <nav className="p1-crumbs" aria-label="面包屑">
+              <ol>
+                {crumbs.map((crumb, i) => (
+                  <li key={`${crumb.label}-${i}`}>
+                    {crumb.href ? (
+                      <a href={crumb.href}>{crumb.label}</a>
+                    ) : (
+                      <span aria-current={i === crumbs.length - 1 ? "page" : undefined}>{crumb.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+            <div className="p1-topbar-meta">
+              <time className="p1-topbar-time mono" dateTime={todayISO()}>
+                {shortDate()}
+              </time>
+              <span className="p1-theme">
                 <ThemeToggle />
-              </div>
+              </span>
               <AccountMenu />
             </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-16 pt-5">
-          <ReadOnlyNotice />
-          {children}
+        <main id="main-content" tabIndex={-1} className="p1-main">
+          <ConsoleNotice />
+          <div key={path} className="p1-route">
+            {children}
+          </div>
         </main>
       </div>
     </div>
@@ -164,19 +326,21 @@ function ConsoleShell({ path, children }: { path: string; children: React.ReactN
 
 function NotFoundCard() {
   return (
-    <div className="card p-10 text-center">
-      <p className="font-mono text-xs tracking-[0.2em] text-faint">404</p>
-      <h1 className="mt-2 text-xl font-bold">这个页面不在控制台里</h1>
-      <p className="mt-2 text-sm text-muted">检查地址，或回到面板继续。</p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        <AppLink href="/console/" className="btn-primary">
+    <section className="p1-empty">
+      <p className="p1-unknown-code mono">404</p>
+      <h1 id="page-title" tabIndex={-1}>
+        这个页面不在控制台里
+      </h1>
+      <p>检查地址，或回到面板继续。</p>
+      <div className="p1-empty-links">
+        <a className="btn btn-primary" href="/console/">
           返回面板
-        </AppLink>
-        <AppLink href="/" className="btn-ghost">
+        </a>
+        <a className="btn btn-ghost" href="/">
           回到首页
-        </AppLink>
+        </a>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -241,17 +405,21 @@ function CourseDetail({ id }: { id: string }) {
     refresh();
   }, [refresh]);
 
-  if (loading) return <p className="py-12 text-center text-sm text-faint">课程加载中…</p>;
+  if (loading) return <p className="p1-loading">课程加载中…</p>;
 
   if (error) {
     return (
-      <div className="card p-8 text-center">
-        <h1 className="text-xl font-bold">课程加载失败</h1>
-        <p className="mt-2 text-sm text-danger">{error}</p>
-        <button className="btn-primary mt-4" onClick={() => refresh()}>
-          重试
-        </button>
-      </div>
+      <section className="p1-empty" role="alert">
+        <h1 id="page-title" tabIndex={-1}>
+          课程加载失败
+        </h1>
+        <p>{error}</p>
+        <div className="p1-empty-links">
+          <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
+            重试
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -259,14 +427,16 @@ function CourseDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
-      <AppLink href="/console/courses/" className="text-sm text-muted hover:text-strong">
-        ← 返回课程
-      </AppLink>
+      <a className="p1-notice" href="/console/courses/">
+        返回课程
+      </a>
 
       <div className="card p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: course.color }} />
-          <h1 className="text-2xl font-bold">{course.name}</h1>
+          <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: course.color }} aria-hidden="true" />
+          <h1 id="page-title" tabIndex={-1} className="text-2xl font-bold">
+            {course.name}
+          </h1>
           <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[course.status] ?? course.status}</span>
         </div>
         <p className="mt-2 text-sm text-muted">
@@ -302,7 +472,10 @@ function CourseDetail({ id }: { id: string }) {
           ) : (
             <ul className="space-y-2 text-sm">
               {assignments.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-3 border-b border-line-soft pb-2 last:border-0 last:pb-0">
+                <li
+                  key={a.id}
+                  className="flex items-center justify-between gap-3 border-b border-line-soft pb-2 last:border-0 last:pb-0"
+                >
                   <span className={a.status === "done" ? "text-faint line-through" : ""}>{a.title}</span>
                   <span className="shrink-0 text-xs text-muted">
                     {a.status === "done" ? "已完成" : a.dueDate ? `截止 ${a.dueDate}` : "无截止"}
@@ -323,7 +496,10 @@ function CourseDetail({ id }: { id: string }) {
           ) : (
             <ul className="space-y-2 text-sm">
               {exams.map((x) => (
-                <li key={x.id} className="flex items-center justify-between gap-3 border-b border-line-soft pb-2 last:border-0 last:pb-0">
+                <li
+                  key={x.id}
+                  className="flex items-center justify-between gap-3 border-b border-line-soft pb-2 last:border-0 last:pb-0"
+                >
                   <span>{x.title}</span>
                   <span className="shrink-0 text-xs text-muted">
                     {x.examDate ?? "日期未定"}
@@ -340,7 +516,7 @@ function CourseDetail({ id }: { id: string }) {
 }
 
 function ConsolePage({ path }: { path: string }) {
-  if (path === "/console") return <Panel />;
+  if (path === "/console") return <TodayView />;
   switch (path) {
     case "/console/homework":
       return <HomeworkView />;

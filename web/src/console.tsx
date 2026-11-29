@@ -172,7 +172,7 @@ function AccountMenu() {
         aria-controls="account-menu"
         aria-expanded="false"
       >
-        <span className="p1-account-name">{account ? account.displayName || "已登录" : "未登录"}</span>
+        <span className="p1-account-prefix">Qoder 账号：</span><span className="p1-account-name">{account ? account.displayName || "已登录" : "未登录"}</span>
         <span className="p1-chevron" aria-hidden="true" />
       </button>
 
@@ -226,7 +226,7 @@ function ConsoleShell({ path, children }: { path: string; children: React.ReactN
     const nav = navRef.current;
     const btn = navBtnRef.current;
     if (!nav) return;
-    const mq = window.matchMedia("(max-width: 899px)");
+    const mq = window.matchMedia("(max-width: 59.9375rem)");
     const sync = () => {
       if (mq.matches) {
         nav.setAttribute("popover", "auto");

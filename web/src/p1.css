@@ -34,6 +34,8 @@
   /* 输入框/描边按钮边界：对纸白 ≥3:1，满足非文本对比。 */
   --p1-field-line: #78888d;
   --p1-shadow: 0 18px 40px rgb(14 26 34 / 0.12);
+  --font-sans: "IBM Plex Sans", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
 
   color-scheme: light;
 }
@@ -72,7 +74,7 @@
 body {
   background-color: rgb(var(--color-paper));
   color: rgb(var(--color-ink));
-  font-family: "IBM Plex Sans", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -86,7 +88,7 @@ body {
 
 .mono,
 .font-mono {
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
@@ -150,6 +152,10 @@ body {
   background-color: rgb(var(--color-accent-solid-strong));
 }
 
+.btn-primary:active {
+  background-color: rgb(var(--color-accent-solid-strong));
+}
+
 .btn-ghost {
   border: 1px solid var(--p1-field-line);
   background-color: rgb(var(--color-surface));
@@ -160,12 +166,20 @@ body {
   background-color: rgb(var(--color-surface-hover));
 }
 
+.btn-ghost:active {
+  background-color: rgb(var(--color-surface-hover));
+}
+
 .btn-danger {
   background-color: rgb(var(--color-danger-solid));
   color: rgb(var(--color-paper));
 }
 
 .btn-danger:hover {
+  background-color: rgb(var(--color-danger-solid-strong));
+}
+
+.btn-danger:active {
   background-color: rgb(var(--color-danger-solid-strong));
 }
 
@@ -206,21 +220,20 @@ input[type="radio"] {
 
 .card {
   border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: rgb(var(--color-surface));
   box-shadow: none;
 }
 
-/* 状态徽标收进 4–10px 圆角体系，避免胶囊形。 */
 .badge {
-  border-radius: 4px;
+  border-radius: 999px;
 }
 
 [popover] {
   margin: 0;
   padding: 0;
   border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: rgb(var(--color-surface));
   color: rgb(var(--color-ink));
 }
@@ -371,7 +384,7 @@ input[type="radio"] {
   scroll-margin-block-start: 5rem;
   padding: 1rem 1.25rem 1.125rem;
   border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: rgb(var(--color-surface));
 }
 
@@ -391,7 +404,7 @@ input[type="radio"] {
 }
 
 .p1-preview-head time {
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   color: rgb(var(--color-muted));
 }
@@ -418,7 +431,7 @@ input[type="radio"] {
 .spine li {
   position: relative;
   display: grid;
-  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: baseline;
   margin-inline-start: 0.35rem;
@@ -430,9 +443,9 @@ input[type="radio"] {
   content: "";
   position: absolute;
   inset-block-start: 1.1rem;
-  inset-inline-start: -4px;
-  inline-size: 7px;
-  block-size: 7px;
+  inset-inline-start: -3.5px;
+  inline-size: 6px;
+  block-size: 6px;
   border: 1px solid rgb(var(--color-muted));
   border-radius: 50%;
   background-color: rgb(var(--color-paper));
@@ -449,7 +462,7 @@ input[type="radio"] {
 }
 
 .spine .t {
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   color: rgb(var(--color-muted));
   white-space: nowrap;
@@ -522,7 +535,7 @@ input[type="radio"] {
   margin: 0;
   padding: 0;
   border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: clip;
 }
 
@@ -842,6 +855,11 @@ input[type="radio"] {
   white-space: nowrap;
 }
 
+.p1-account-prefix {
+  color: rgb(var(--color-muted));
+  white-space: nowrap;
+}
+
 .p1-chevron {
   inline-size: 0.45rem;
   block-size: 0.45rem;
@@ -945,13 +963,13 @@ input[type="radio"] {
 
 .p1-today-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(11rem, 14rem);
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 11.875rem);
   gap: clamp(1.5rem, 3vw, 2.5rem);
   align-items: start;
 }
 
 .p1-spine-lg li {
-  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
   padding-block: 0.8rem;
 }
 
@@ -965,7 +983,7 @@ input[type="radio"] {
 
 .p1-stat-big {
   display: block;
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 1.5rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -993,7 +1011,7 @@ input[type="radio"] {
   gap: 0.5rem;
   padding: 1.5rem;
   border: 1px solid rgb(var(--color-line));
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .p1-empty h1,
@@ -1080,6 +1098,15 @@ input[type="radio"] {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 960px) {
@@ -1106,7 +1133,7 @@ input[type="radio"] {
   }
 }
 
-@media (max-width: 899px) {
+@media (max-width: 59.9375rem) {
   .p1-console {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1205,6 +1232,26 @@ input[type="radio"] {
   }
 }
 
+@media (max-width: 40rem) {
+  .input,
+  select,
+  textarea {
+    min-block-size: 3.25rem;
+  }
+
+  .spine li {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 0.15rem 0.5rem;
+    padding-inline-start: 0.75rem;
+  }
+
+  .spine .g {
+    grid-column: 2;
+    max-inline-size: none;
+    text-align: start;
+  }
+}
+
 @media (max-width: 560px) {
   .p1-theme {
     display: none;
@@ -1216,18 +1263,6 @@ input[type="radio"] {
 
   .p1-today-preview {
     padding-inline: 1rem;
-  }
-
-  .spine li {
-    grid-template-columns: 3.25rem minmax(0, 1fr);
-    gap: 0.15rem 0.5rem;
-    padding-inline-start: 0.75rem;
-  }
-
-  .spine .g {
-    grid-column: 2;
-    max-inline-size: none;
-    text-align: start;
   }
 
   .p1-today-head {

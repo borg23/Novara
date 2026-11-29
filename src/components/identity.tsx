@@ -10,6 +10,7 @@ export interface Account {
 
 export interface Features {
   gpa: boolean;
+  gpaUpload: boolean;
   focus: boolean;
   batchImport: boolean;
   weather: boolean;
@@ -18,6 +19,7 @@ export interface Features {
 
 const FULL_FEATURES: Features = {
   gpa: true,
+  gpaUpload: true,
   focus: true,
   batchImport: true,
   weather: true,

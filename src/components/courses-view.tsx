@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch, apiList } from "@/lib/api";
-import { IfWritable } from "@/components/identity";
+import { AppLink, IfWritable } from "@/components/identity";
 import { useCallback, useEffect, useState } from "react";
 
 interface Course {
@@ -105,28 +105,38 @@ export default function CoursesView() {
                   ))}
               </ul>
             )}
-            <IfWritable>
-              <div className="flex gap-2">
-                <button
-                  className="btn-ghost !px-2 !py-1 text-xs"
-                  onClick={() => {
-                    setEditing(c);
-                    setShowForm(true);
-                  }}
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              {typeof window !== "undefined" && window.location.pathname.startsWith("/console") && (
+                <AppLink
+                  href={`/console/courses/${c.id}/`}
+                  className="text-xs font-medium text-accent-strong underline"
                 >
-                  编辑
-                </button>
-                <button
-                  className="btn-ghost !px-2 !py-1 text-xs"
-                  onClick={() => setSlotEditor(c)}
-                >
-                  课表设置
-                </button>
-                <button className="btn-ghost !px-2 !py-1 text-xs text-danger" onClick={() => del(c.id)}>
-                  删除
-                </button>
-              </div>
-            </IfWritable>
+                  查看详情
+                </AppLink>
+              )}
+              <IfWritable>
+                <div className="flex gap-2">
+                  <button
+                    className="btn-ghost !px-2 !py-1 text-xs"
+                    onClick={() => {
+                      setEditing(c);
+                      setShowForm(true);
+                    }}
+                  >
+                    编辑
+                  </button>
+                  <button
+                    className="btn-ghost !px-2 !py-1 text-xs"
+                    onClick={() => setSlotEditor(c)}
+                  >
+                    课表设置
+                  </button>
+                  <button className="btn-ghost !px-2 !py-1 text-xs text-danger" onClick={() => del(c.id)}>
+                    删除
+                  </button>
+                </div>
+              </IfWritable>
+            </div>
           </div>
         ))}
       </div>

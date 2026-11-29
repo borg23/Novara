@@ -1,4 +1,5 @@
 import { shiftDate, todayInShanghai } from "./shared/date.ts";
+import { computeGpa, parseGrade } from "./shared/gpa.ts";
 import { byDayThenStart, byExamDateThenId, byOpenThenDue, byText } from "./shared/order.ts";
 import type { AppDeps, DbQuery, Row } from "./shared/types.ts";
 import {
@@ -745,6 +746,119 @@ export function application(deps: AppDeps) {
         if (Object.keys(patch).length === 0) throw new AppFailure(400, "没有可更新的字段");
         await write(db.from("tasks").update(patch).eq("id", id).eq("user_id", target.id));
         return respond({ ok: true });
+      },
+    },
+    {
+      pattern: /^\/gpa$/,
+      allow: ["GET"],
+      run: async () => {
+        const target = await owner();
+        const courses = (
+          await read(db.from("courses").select(COURSE_COLUMNS).eq("user_id", target.id).limit(ROW_CAP))
+        )
+          .map(courseOf)
+          .sort(byText("name"));
+        const summary = computeGpa(
+          courses.map((row) => ({
+            name: str(row.name),
+            credits: numberOrZero(row.credits),
+            grade: parseGrade(row.grade),
+            status: str(row.status),
+            semester: str(row.semester),
+          }))
+        );
+        return respond(
+          { summary, courses, ...(target.readOnly ? { readOnly: true } : {}) },
+          200,
+          target.readOnly
+        );
+      },
+    },
+    {
+      pattern: /^\/focus$/,
+      allow: ["GET", "POST"],
+      run: async (_matches, _url, request) => {
+        if (request.method === "POST") {
+          requireWriter();
+          const target = await owner();
+          const body = await readBody(request);
+          const duration = Number(body.durationSec);
+          if (!Number.isInteger(duration) || duration < 1 || duration > 86400) {
+            throw new AppFailure(400, "时长无效");
+          }
+          let assignmentId: string | null = null;
+          if (body.assignmentId !== undefined && body.assignmentId !== null && body.assignmentId !== "") {
+            const raw = String(body.assignmentId);
+            if (!isUuid(raw)) throw new AppFailure(400, "所选作业不存在");
+            const found = await read(
+              db.from("assignments").select("id").eq("id", raw).eq("user_id", target.id).limit(1)
+            );
+            if (found.length === 0) throw new AppFailure(400, "所选作业不存在");
+            assignmentId = raw;
+          }
+          let started = deps.now();
+          if (body.startedAt !== undefined && body.startedAt !== null && body.startedAt !== "") {
+            const parsed = new Date(String(body.startedAt));
+            if (!Number.isNaN(parsed.getTime())) started = parsed;
+          }
+          const row: Row = {
+            id: deps.newId(),
+            user_id: target.id,
+            assignment_id: assignmentId,
+            started_at: started.toISOString(),
+            duration_sec: duration,
+            note: readText(body.note),
+          };
+          await write(db.from("focus_sessions").insert(row));
+          return respond({ id: row.id });
+        }
+        const target = await owner();
+        const [rows, assignments] = await Promise.all([
+          read(
+            db
+              .from("focus_sessions")
+              .select("id,assignment_id,started_at,duration_sec,note")
+              .eq("user_id", target.id)
+              .order("started_at", { ascending: false })
+              .limit(ROW_CAP)
+          ),
+          read(db.from("assignments").select("id,title").eq("user_id", target.id).limit(ROW_CAP)),
+        ]);
+        const titles = new Map(assignments.map((row) => [str(row.id), str(row.title)]));
+        const today = todayInShanghai(deps.now());
+        let todayTotalSec = 0;
+        const byAssignment = new Map<string, number>();
+        const records = rows.map((row) => {
+          const assignmentId = row.assignment_id ? str(row.assignment_id) : null;
+          const durationSec = numberOrZero(row.duration_sec);
+          const startedAt = str(row.started_at);
+          const started = new Date(startedAt);
+          if (!Number.isNaN(started.getTime()) && todayInShanghai(started) === today) {
+            todayTotalSec += durationSec;
+          }
+          const key = assignmentId ?? "";
+          byAssignment.set(key, (byAssignment.get(key) ?? 0) + durationSec);
+          return {
+            id: str(row.id),
+            assignmentId,
+            assignmentTitle: assignmentId ? titles.get(assignmentId) ?? null : null,
+            startedAt,
+            durationSec,
+            note: str(row.note),
+          };
+        });
+        const perAssignment = [...byAssignment.entries()]
+          .map(([assignmentId, totalSec]) => ({
+            assignmentId: assignmentId === "" ? null : assignmentId,
+            title: assignmentId === "" ? null : titles.get(assignmentId) ?? null,
+            totalSec,
+          }))
+          .sort((a, b) => b.totalSec - a.totalSec);
+        return respond(
+          { records, todayTotalSec, perAssignment, ...(target.readOnly ? { readOnly: true } : {}) },
+          200,
+          target.readOnly
+        );
       },
     },
     {

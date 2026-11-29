@@ -67,6 +67,13 @@ export interface WidgetData {
 
 export type RefreshFn = () => Promise<void>;
 
+// 同一组件服务 Next 本地形态与 /console/ 部署形态：按当前路径决定前缀与尾斜杠。
+function sectionHref(path: string): string {
+  const inConsole =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/console");
+  return `${inConsole ? "/console" : ""}${path}/`;
+}
+
 export function todayStr(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -189,7 +196,7 @@ function HomeworkWidget({ data, refresh }: { data: WidgetData; refresh: RefreshF
       </ul>
       <div className="flex items-center justify-between border-t border-line-soft pt-2 text-xs text-muted">
         <span>未来 {upcoming} 项待完成作业</span>
-        <AppLink href="/homework" className="font-medium text-accent hover:underline">
+        <AppLink href={sectionHref("/homework")} className="font-medium text-accent hover:underline">
           前往作业管理
         </AppLink>
       </div>
@@ -383,10 +390,13 @@ function WeatherWidget() {
 
 /* ---------- 计时器 ---------- */
 function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }) {
+  const { readOnly } = useIdentity();
   const [assignmentId, setAssignmentId] = useState<string>("");
   const [note, setNote] = useState("");
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!running) return;
@@ -395,23 +405,36 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   }, [running]);
 
   async function stop() {
-    setRunning(false);
+    // 请求期间再次点击会重复写入 focus_sessions，入口直接拦截。
+    if (saving) return;
     const sec = seconds;
-    setSeconds(0);
     if (sec < 1) return;
-    const res = await apiFetch("/focus", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        assignmentId: assignmentId === "" ? null : assignmentId,
-        startedAt: new Date(Date.now() - sec * 1000).toISOString(),
-        durationSec: sec,
-        note: note.trim(),
-      }),
-    });
-    if (res.ok) {
-      setNote("");
-      refresh();
+    setRunning(false);
+    setError("");
+    setSaving(true);
+    try {
+      const res = await apiFetch("/focus", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assignmentId: assignmentId === "" ? null : assignmentId,
+          startedAt: new Date(Date.now() - sec * 1000).toISOString(),
+          durationSec: sec,
+          note: note.trim(),
+        }),
+      });
+      if (res.ok) {
+        // 只有确认落库后才清零，失败时保留秒数供重试。
+        setSeconds(0);
+        setNote("");
+        refresh();
+      } else {
+        setError("保存失败，计时已保留，请重试");
+      }
+    } catch {
+      setError("保存失败，计时已保留，请重试");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -426,49 +449,56 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
   return (
     <div className="space-y-2">
       <div className="text-center">
-        <p className="font-mono text-4xl font-bold tabular-nums">{clock}</p>
+        <p className="font-mono text-4xl font-bold tabular-nums">{readOnly ? "--:--" : clock}</p>
         <p className="mt-1 text-xs text-muted">今日已专注 {fmtDuration(data.focus.todayTotalSec)}</p>
       </div>
-      <select
-        className="input"
-        value={assignmentId}
-        onChange={(e) => setAssignmentId(e.target.value)}
-        disabled={running}
-      >
-        <option value="">不绑定作业</option>
-        {data.assignments
-          .filter((a) => a.status === "todo")
-          .map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.title}
-            </option>
-          ))}
-      </select>
-      <input
-        className="input"
-        placeholder="备注（可选）"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-      />
-      <div className="flex gap-2">
-        {!running ? (
-          <button className="btn-primary flex-1" onClick={() => setRunning(true)}>
-            {seconds > 0 ? "继续" : "开始"}
-          </button>
-        ) : (
-          <button className="btn-ghost flex-1" onClick={() => setRunning(false)}>
-            暂停
-          </button>
-        )}
-        <button className="btn-danger" onClick={stop} disabled={seconds < 1}>
-          结束并记录
-        </button>
-        {!running && seconds > 0 && (
-          <button className="btn-ghost" onClick={() => setSeconds(0)}>
-            清零
-          </button>
-        )}
-      </div>
+      {readOnly ? (
+        <p className="text-xs text-faint">公开示例为只读，登录后即可开始专注计时。</p>
+      ) : (
+        <>
+          <select
+            className="input"
+            value={assignmentId}
+            onChange={(e) => setAssignmentId(e.target.value)}
+            disabled={running}
+          >
+            <option value="">不绑定作业</option>
+            {data.assignments
+              .filter((a) => a.status === "todo")
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title}
+                </option>
+              ))}
+          </select>
+          <input
+            className="input"
+            placeholder="备注（可选）"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex gap-2">
+            {!running ? (
+              <button className="btn-primary flex-1" onClick={() => setRunning(true)} disabled={saving}>
+                {seconds > 0 ? "继续" : "开始"}
+              </button>
+            ) : (
+              <button className="btn-ghost flex-1" onClick={() => setRunning(false)}>
+                暂停
+              </button>
+            )}
+            <button className="btn-danger" onClick={stop} disabled={seconds < 1 || saving}>
+              {saving ? "保存中…" : "结束并记录"}
+            </button>
+            {!running && seconds > 0 && (
+              <button className="btn-ghost" onClick={() => setSeconds(0)} disabled={saving}>
+                清零
+              </button>
+            )}
+          </div>
+          {error && <p className="text-xs text-danger">{error}</p>}
+        </>
+      )}
     </div>
   );
 }
@@ -496,7 +526,7 @@ function GpaWidget({ data }: { data: WidgetData }) {
         </div>
       </div>
       <p className="text-xs text-muted">计划中学分共 {g.plannedCredits}</p>
-      <AppLink href="/gpa" className="text-xs font-medium text-accent hover:underline">
+      <AppLink href={sectionHref("/gpa")} className="text-xs font-medium text-accent hover:underline">
         前往 GPA 计算器
       </AppLink>
     </div>

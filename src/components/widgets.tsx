@@ -356,13 +356,17 @@ function WeatherWidget() {
   }, [cityId]);
   return (
     <div className="space-y-2">
-      <select className="input" value={cityId} onChange={(e) => setCityId(e.target.value)}>
-        {CITIES.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
+      <SelectMenu
+        className="w-full"
+        triggerClassName="w-full"
+        label="城市"
+        searchable
+        searchPlaceholder="搜索城市"
+        emptyText="没有匹配的城市"
+        value={cityId}
+        options={CITIES.map((c) => ({ value: c.id, label: c.name }))}
+        onChange={setCityId}
+      />
       {loading && <p className="text-sm text-faint">加载中…</p>}
       {weather?.error && <p className="text-sm text-danger">{weather.error}</p>}
       {weather?.current && (

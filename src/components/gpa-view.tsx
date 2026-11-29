@@ -2,6 +2,7 @@
 
 import { apiFetch } from "@/lib/api";
 import { IfWritable, useIdentity } from "@/components/identity";
+import SelectMenu from "@/components/select-menu";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Course {
@@ -268,15 +269,17 @@ export default function GpaView() {
                     {readOnly ? (
                       <span>{STATUS_TEXT[c.status] ?? c.status}</span>
                     ) : (
-                      <select
-                        className="input !w-28 !py-1"
-                        defaultValue={c.status}
-                        onChange={(e) => patchCourse(c, { status: e.target.value })}
-                      >
-                        <option value="planned">计划中</option>
-                        <option value="in_progress">在读</option>
-                        <option value="completed">已完成</option>
-                      </select>
+                      <SelectMenu
+                        className="w-28"
+                        label="课程状态"
+                        value={c.status}
+                        options={[
+                          { value: "planned", label: "计划中" },
+                          { value: "in_progress", label: "在读" },
+                          { value: "completed", label: "已完成" },
+                        ]}
+                        onChange={(value) => patchCourse(c, { status: value })}
+                      />
                     )}
                   </td>
                   <td className="py-1.5 pr-2 text-muted">{c.semester || "—"}</td>

@@ -94,10 +94,6 @@ CREATE TABLE IF NOT EXISTS widget_configs (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS user_settings (
-  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  theme TEXT NOT NULL DEFAULT 'system'
-);
 `;
 
 function createDb(): DatabaseSync {

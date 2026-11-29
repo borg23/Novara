@@ -59,6 +59,7 @@ export default function Nav() {
           </div>
         ) : (
           <div className="flex items-center gap-2 text-sm">
+            <ThemeToggle />
             <AppLink href={loginHref} className="btn-primary">
               {features.passwordAuth ? "登录" : "用 Qoder 账号登录"}
             </AppLink>

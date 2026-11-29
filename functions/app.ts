@@ -20,7 +20,6 @@ import {
   defaultWidgetOrder,
   normalizeWidgetOrder,
 } from "./shared/widgets.ts";
-import { isTheme } from "./shared/theme.ts";
 
 // 平台链式客户端的 limit 上限为 1000；limit(5000) 在部署环境会让查询构造直接抛错（整条路由 503）。
 const ROW_CAP = 1000;
@@ -798,36 +797,6 @@ export function application(deps: AppDeps) {
             .eq("user_id", target.id)
         );
         return respond({ ok: true, columns, style, order });
-      },
-    },
-    {
-      pattern: /^\/settings$/,
-      allow: ["GET", "PUT"],
-      run: async (_matches, _url, request) => {
-        if (request.method === "GET") {
-          const target = await owner();
-          const found = await read(
-            db.from("user_settings").select("theme").eq("user_id", target.id).limit(1)
-          );
-          const row = found[0];
-          return respond(
-            { theme: row && isTheme(row.theme) ? row.theme : "system", ...(target.readOnly ? { readOnly: true } : {}) },
-            200,
-            target.readOnly
-          );
-        }
-        requireWriter();
-        const target = await owner();
-        const body = await readBody(request);
-        const theme = body.theme;
-        if (!isTheme(theme)) throw new AppFailure(400, "主题需为 light、dark 或 system");
-        const timestamp = deps.now().toISOString();
-        // 无 ON CONFLICT DO UPDATE：insertIfAbsent + update 两步，重复执行结果一致。
-        await write(db.from("user_settings").insertIfAbsent({ user_id: target.id, theme, updated_at: timestamp }, { onConflict: "user_id" }));
-        await write(
-          db.from("user_settings").update({ theme, updated_at: timestamp }).eq("user_id", target.id)
-        );
-        return respond({ ok: true, theme });
       },
     },
   ];

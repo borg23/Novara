@@ -129,12 +129,6 @@ CREATE TABLE app.widget_configs (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE app.user_settings (
-  user_id    uuid PRIMARY KEY REFERENCES app.users (id),
-  theme      text NOT NULL DEFAULT 'system', -- Function 校验 light/dark/system（平台不支持 CHECK）
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
 -- ===== 本期不建的表 =====
 
 -- app.sessions（令牌摘要 / 过期 / 撤销）与 app.auth_limiter（固定窗口限流）属于自建口令形态。
@@ -157,7 +151,6 @@ CREATE TABLE app.user_settings (
 -- widget_configs.columns    ∈ 1 / 2 / 3
 -- widget_configs.style      ∈ card / flat
 -- widget_configs.order_json 只保留契约白名单里的组件名
--- user_settings.theme        ∈ light / dark / system
 
 -- ===== 遗留问题（审批前需明确，不悄悄带过）=====
 

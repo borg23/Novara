@@ -22,7 +22,8 @@ import {
 } from "./shared/widgets.ts";
 import { isTheme } from "./shared/theme.ts";
 
-const ROW_CAP = 5000;
+// 平台链式客户端的 limit 上限为 1000；limit(5000) 在部署环境会让查询构造直接抛错（整条路由 503）。
+const ROW_CAP = 1000;
 const BODY_CAP = 262144;
 
 const SAMPLE_USER_ID = "7a3f1c52-7a6b-4f6e-9b7c-1f0a2b3c4d5e";

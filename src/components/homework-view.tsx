@@ -37,7 +37,7 @@ type Tab = "assignments" | "exams" | "import";
 const STATUS_TEXT: Record<string, string> = { todo: "待办", done: "已完成" };
 
 export default function HomeworkView() {
-  const { features } = useIdentity();
+  const { features, readOnly } = useIdentity();
   const [tab, setTab] = useState<Tab>("assignments");
   const [courses, setCourses] = useState<Course[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -67,7 +67,7 @@ export default function HomeworkView() {
       ["exams", "考试记录"],
       ["import", "批量导入"],
     ] as [Tab, string][]
-  ).filter(([key]) => key !== "import" || features.batchImport);
+  ).filter(([key]) => key !== "import" || (features.batchImport && !readOnly));
 
   return (
     <div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { apiFetch } from "@/lib/api";
+import { IfWritable, useIdentity } from "@/components/identity";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface Course {
@@ -36,6 +37,7 @@ interface ParsedRow {
 const STATUS_TEXT: Record<string, string> = { planned: "计划中", in_progress: "在读", completed: "已完成" };
 
 export default function GpaView() {
+  const { readOnly } = useIdentity();
   const [courses, setCourses] = useState<Course[]>([]);
   const [summary, setSummary] = useState<GpaSummary | null>(null);
   const [preview, setPreview] = useState<{ rows: ParsedRow[]; summary: GpaSummary; hasError: boolean } | null>(null);
@@ -143,6 +145,7 @@ export default function GpaView() {
         </div>
       )}
 
+      <IfWritable>
       <div className="card mb-5 p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">上传成绩单分析（CSV / JSON）</p>
@@ -202,9 +205,12 @@ export default function GpaView() {
           </div>
         )}
       </div>
+      </IfWritable>
 
       <div className="card overflow-x-auto p-4">
-        <p className="mb-3 text-sm font-semibold">课程成绩明细（可直接修改）</p>
+        <p className="mb-3 text-sm font-semibold">
+          {readOnly ? "课程成绩明细（只读示例）" : "课程成绩明细（可直接修改）"}
+        </p>
         {courses.length === 0 ? (
           <p className="py-4 text-center text-sm text-faint">
             暂无课程，请先在「课程」页创建，或通过上方上传导入
@@ -225,39 +231,51 @@ export default function GpaView() {
                 <tr key={c.id} className="border-t border-line-soft">
                   <td className="py-1.5 pr-2 font-medium">{c.name}</td>
                   <td className="py-1.5 pr-2">
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.5"
-                      className="input !w-20 !py-1"
-                      defaultValue={c.credits}
-                      onBlur={(e) => {
-                        const v = Number(e.target.value);
-                        if (!Number.isNaN(v) && v !== c.credits) patchCourse(c, { credits: v });
-                      }}
-                    />
+                    {readOnly ? (
+                      <span>{c.credits}</span>
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        className="input !w-20 !py-1"
+                        defaultValue={c.credits}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (!Number.isNaN(v) && v !== c.credits) patchCourse(c, { credits: v });
+                        }}
+                      />
+                    )}
                   </td>
                   <td className="py-1.5 pr-2">
-                    <input
-                      className="input !w-24 !py-1"
-                      placeholder="分数/等级"
-                      defaultValue={c.grade ?? ""}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v !== (c.grade ?? "")) patchCourse(c, { grade: v || null });
-                      }}
-                    />
+                    {readOnly ? (
+                      <span>{c.grade ?? "—"}</span>
+                    ) : (
+                      <input
+                        className="input !w-24 !py-1"
+                        placeholder="分数/等级"
+                        defaultValue={c.grade ?? ""}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== (c.grade ?? "")) patchCourse(c, { grade: v || null });
+                        }}
+                      />
+                    )}
                   </td>
                   <td className="py-1.5 pr-2">
-                    <select
-                      className="input !w-28 !py-1"
-                      defaultValue={c.status}
-                      onChange={(e) => patchCourse(c, { status: e.target.value })}
-                    >
-                      <option value="planned">计划中</option>
-                      <option value="in_progress">在读</option>
-                      <option value="completed">已完成</option>
-                    </select>
+                    {readOnly ? (
+                      <span>{STATUS_TEXT[c.status] ?? c.status}</span>
+                    ) : (
+                      <select
+                        className="input !w-28 !py-1"
+                        defaultValue={c.status}
+                        onChange={(e) => patchCourse(c, { status: e.target.value })}
+                      >
+                        <option value="planned">计划中</option>
+                        <option value="in_progress">在读</option>
+                        <option value="completed">已完成</option>
+                      </select>
+                    )}
                   </td>
                   <td className="py-1.5 pr-2 text-muted">{c.semester || "—"}</td>
                 </tr>

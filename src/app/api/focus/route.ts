@@ -45,7 +45,17 @@ export async function POST(req: Request) {
     startedAt?: string;
     durationSec?: number;
     note?: string;
+    ownerUserId?: number | string;
+    idempotencyKey?: string;
   }>(req);
+  if (
+    body?.ownerUserId !== undefined &&
+    body.ownerUserId !== null &&
+    body.ownerUserId !== "" &&
+    String(body.ownerUserId) !== String(user.id)
+  ) {
+    return json({ error: "身份已变化，未保存" }, 403);
+  }
   const durationSec = Math.round(Number(body?.durationSec) || 0);
   if (durationSec < 1 || durationSec > 24 * 3600) {
     return badRequest("时长无效");

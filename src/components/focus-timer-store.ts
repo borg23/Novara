@@ -32,6 +32,8 @@ interface PendingRecord {
 }
 
 interface InternalState {
+  /** 计时开始时的身份；保存前与当前 /auth/me 比对，避免跨账号误写。 */
+  owner: string;
   mode: TimerMode;
   phase: TimerPhase;
   running: boolean;
@@ -79,6 +81,7 @@ interface StoredPrompt {
 
 interface StoredTimer {
   v: 1;
+  owner: string;
   mode: TimerMode;
   phase: TimerPhase;
   running: boolean;
@@ -87,6 +90,8 @@ interface StoredTimer {
   endAt: number | null;
   durationSec: number;
   focusedSec: number;
+  /** 正计时在最近一次暂停/恢复前的基数；运行中的秒数只由 startedAt 推算。 */
+  pausedAccumSec: number;
   remainingSec: number | null;
   assignmentId: string;
   note: string;
@@ -161,6 +166,7 @@ export function fmtDurationText(sec: number): string {
 
 function initialState(focusMin: number): InternalState {
   return {
+    owner: "",
     mode: "up",
     phase: "idle",
     running: false,
@@ -209,8 +215,10 @@ function parseStored(raw: string | null): StoredTimer | null {
     const mode: TimerMode = data.mode === "pomodoro" ? "pomodoro" : "up";
     const phases: TimerPhase[] = ["idle", "up", "focus", "break", "prompt", "breakDone", "settling", "saveFailed"];
     const phase = phases.includes(data.phase as TimerPhase) ? (data.phase as TimerPhase) : "idle";
+    const focusedSec = clampInt(data.focusedSec, 0, 86400, 0);
     return {
       v: 1,
+      owner: typeof data.owner === "string" ? data.owner : "",
       mode,
       phase,
       running: data.running === true,
@@ -218,7 +226,8 @@ function parseStored(raw: string | null): StoredTimer | null {
       startedAt: typeof data.startedAt === "number" && Number.isFinite(data.startedAt) ? data.startedAt : null,
       endAt: typeof data.endAt === "number" && Number.isFinite(data.endAt) ? data.endAt : null,
       durationSec: clampInt(data.durationSec, 1, 86400, DEFAULT_SETTINGS.focusMin * 60),
-      focusedSec: clampInt(data.focusedSec, 0, 86400, 0),
+      focusedSec,
+      pausedAccumSec: clampInt(data.pausedAccumSec, 0, 86400, mode === "up" ? focusedSec : 0),
       remainingSec:
         typeof data.remainingSec === "number" && Number.isFinite(data.remainingSec)
           ? clampInt(data.remainingSec, 0, 86400, 0)
@@ -272,6 +281,7 @@ class FocusTimerStore {
   private cachedView: TimerView | null = null;
   private listeners = new Set<() => void>();
   private tickId: number | null = null;
+  private busyTimer: number | null = null;
   private completing = false;
   private saving = false;
   private fiveMinAnnounced = false;
@@ -313,6 +323,7 @@ class FocusTimerStore {
         // 存储不可用时仍按内存中的身份隔离。
       }
       if (this.storageKey && this.storageKey !== nextKey) this.clearStorage(this.storageKey);
+      this.clearBusyTimer();
       if (this.promptKey && this.promptKey !== nextPromptKey) {
         try {
           window.localStorage.removeItem(this.promptKey);
@@ -334,6 +345,7 @@ class FocusTimerStore {
 
   clearForLogout() {
     if (typeof window === "undefined") return;
+    this.clearBusyTimer();
     if (this.storageKey) this.clearStorage(this.storageKey);
     this.clearPrompt();
     try {
@@ -381,6 +393,7 @@ class FocusTimerStore {
     this.now = Date.now();
     this.state = {
       ...this.state,
+      owner: this.identityToken ?? "",
       mode: "up",
       phase: "up",
       running: true,
@@ -521,6 +534,7 @@ class FocusTimerStore {
       this.state.rounds = 0;
     }
     const planned = this.settings.focusMin * 60;
+    this.state.owner = this.identityToken ?? "";
     this.state.mode = "pomodoro";
     this.state.phase = "focus";
     this.state.running = true;
@@ -550,6 +564,7 @@ class FocusTimerStore {
     this.now = Date.now();
     const mins = this.state.breakKind === "long" ? this.settings.longMin : this.settings.shortMin;
     const sec = mins * 60;
+    this.state.owner = this.identityToken ?? "";
     this.state.phase = "break";
     this.state.running = true;
     this.state.paused = false;
@@ -705,12 +720,14 @@ class FocusTimerStore {
   private onStorage = (event: StorageEvent) => {
     if (typeof window === "undefined") return;
     if (event.key === SETTINGS_KEY) {
+      this.clearBusyTimer();
       this.settings = readStoredSettings();
       this.settingsLoaded = true;
       this.notify();
       return;
     }
     if (this.promptKey && event.key === this.promptKey) {
+      this.clearBusyTimer();
       if (event.newValue === null) {
         if (this.state.phase === "prompt" && !this.state.running) {
           this.state = initialState(this.settings.focusMin);
@@ -725,6 +742,7 @@ class FocusTimerStore {
       return;
     }
     if (!this.storageKey || event.key !== this.storageKey) return;
+    this.clearBusyTimer();
     if (this.completing) return;
     if (event.newValue === null) {
       // 另一个标签页保存成功或清零后移除了活动计时。
@@ -840,15 +858,17 @@ class FocusTimerStore {
 
   private applyStored(stored: StoredTimer) {
     this.now = Date.now();
+    this.clearBusyTimer();
     const wasSettling = stored.phase === "settling";
     this.state = {
+      owner: stored.owner || this.identityToken || "",
       mode: stored.mode,
       phase: wasSettling ? "saveFailed" : stored.phase,
       running: stored.running && !wasSettling,
       paused: stored.paused,
       startedAt: stored.startedAt,
       endAt: stored.endAt,
-      accumulatedSec: stored.mode === "up" ? stored.focusedSec : 0,
+      accumulatedSec: stored.mode === "up" ? stored.pausedAccumSec : 0,
       remainingSec: stored.remainingSec,
       plannedSec: Math.max(1, stored.durationSec),
       rounds: stored.rounds,
@@ -1016,16 +1036,20 @@ class FocusTimerStore {
       this.removeStored();
       return;
     }
+    // 正计时运行段只持久化基数（pausedAccumSec）与 startedAt，绝不把 now-startedAt 写进基数。
+    const pausedAccumSec = this.state.mode === "up" ? this.state.accumulatedSec : 0;
     const payload: StoredTimer = {
       v: 1,
+      owner: this.state.owner || this.identityToken || "",
       mode: this.state.mode,
       phase: this.state.phase,
       running: this.state.running,
       paused: this.state.paused,
       startedAt: this.state.startedAt,
       endAt: this.state.endAt,
-      durationSec: this.state.mode === "pomodoro" ? this.state.plannedSec : this.countUpSec(),
-      focusedSec: this.focusedSec(),
+      durationSec: this.state.mode === "pomodoro" ? this.state.plannedSec : pausedAccumSec,
+      focusedSec: this.state.mode === "up" ? pausedAccumSec : this.focusedSec(),
+      pausedAccumSec,
       remainingSec: this.state.remainingSec,
       assignmentId: this.state.assignmentId,
       note: this.state.note,
@@ -1058,55 +1082,95 @@ class FocusTimerStore {
     }
   }
 
-  private async savePending(pending: PendingRecord) {
+private async savePending(pending: PendingRecord) {
     if (!this.ready || this.readOnly || this.identityToken === null || this.identityToken === "anon") {
       this.finishWithoutSave(pending);
       return;
     }
-    const key = this.storageKey;
-    if (!key) return;
-    this.saving = true;
+    const key = this.storageKey as string;
+    const owner = this.state.owner || this.identityToken || "";
     const claimKey = `${key}:claim`;
     const token = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    let owned = true;
+    const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+    const hasLocks = !!locks && typeof locks.request === "function";
+
+    const runSave = async (): Promise<"saved" | "failed" | "busy" | "abandoned"> => {
+      const existing = this.readClaim(claimKey);
+      if (existing && existing.token !== token && existing.expiresAt > Date.now()) {
+        // 有效 claim 属于另一标签页：禁止抢占或重试抢锁。
+        return "busy";
+      }
+      this.writeClaim(claimKey, token);
+      // 无 Web Locks 时用带 TTL 的 claim + 短暂抖动做兜底互斥。
+      if (!hasLocks) {
+        await new Promise((resolve) => window.setTimeout(resolve, 80 + Math.random() * 120));
+        const check = this.readClaim(claimKey);
+        if (!check || check.token !== token) return "busy";
+      }
+      try {
+        // 保存前核对当前会话身份与计时开始时的 owner，避免 A 的计时写进 B。
+        const auth = await this.verifyOwner(owner);
+        if (auth === "mismatch") {
+          this.abandonForIdentityChange();
+          return "abandoned";
+        }
+        if (auth === "error") return "failed";
+        try {
+          const res = await apiFetch("/focus", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              assignmentId: this.state.assignmentId === "" ? null : this.state.assignmentId,
+              startedAt: pending.startedAt,
+              durationSec: Math.min(86400, Math.max(1, Math.round(pending.durationSec))),
+              note: this.state.note.trim(),
+            }),
+          });
+          return res.ok ? "saved" : "failed";
+        } catch {
+          return "failed";
+        }
+      } finally {
+        this.releaseClaim(claimKey, token);
+      }
+    };
+
+    this.saving = true;
+    let outcome: "saved" | "failed" | "busy" | "abandoned";
     try {
-      window.localStorage.setItem(claimKey, token);
-      await new Promise((resolve) => window.setTimeout(resolve, 120 + Math.random() * 180));
-      owned = window.localStorage.getItem(claimKey) === token;
+      if (hasLocks) {
+        const lockResult = await locks!.request("novara-focus-save", { ifAvailable: true }, async (lock) => {
+          if (!lock) return "busy" as const;
+          return runSave();
+        });
+        outcome = lockResult ?? "busy";
+      } else {
+        outcome = await runSave();
+      }
     } catch {
-      owned = true;
+      outcome = "failed";
     }
-    if (!owned) {
-      // 另一个标签页赢得了写入权：本页只同步状态，避免重复 POST。
-      this.saving = false;
-      this.finishSavedByOtherTab(pending);
+    this.saving = false;
+    this.clearBusyTimer();
+    if (this.storageKey !== key) {
+      this.completing = false;
       return;
     }
-    let result: "saved" | "failed" = "failed";
-    try {
-      const res = await apiFetch("/focus", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assignmentId: this.state.assignmentId === "" ? null : this.state.assignmentId,
-          startedAt: pending.startedAt,
-          durationSec: Math.min(86400, Math.max(1, Math.round(pending.durationSec))),
-          note: this.state.note.trim(),
-        }),
-      });
-      result = res.ok ? "saved" : "failed";
-    } catch {
-      result = "failed";
-    } finally {
-      this.saving = false;
-      try {
-        if (window.localStorage.getItem(claimKey) === token) window.localStorage.removeItem(claimKey);
-      } catch {
-        // 忽略清理失败。
-      }
+    if (outcome === "busy") {
+      // 对方正在保存：本页不 POST，等待 storage 同步；超时后提供手动重试。
+      this.completing = false;
+      this.state.phase = "settling";
+      this.state.pending = pending;
+      this.state.announce = "另一标签页正在保存…";
+      this.scheduleBusyTimeout(pending);
+      this.notify();
+      return;
     }
-    if (this.storageKey !== key) return; // 等待期间切换了身份，丢弃结果。
-    if (result === "failed") {
+    if (outcome === "abandoned") {
+      this.completing = false;
+      return;
+    }
+    if (outcome === "failed") {
       this.completing = false;
       this.state.phase = "saveFailed";
       this.state.pending = pending;
@@ -1130,43 +1194,99 @@ class FocusTimerStore {
     this.notify();
   }
 
-  /** 另一标签页已取得保存权时，本页只同步结果，不重复 POST。 */
-  private finishSavedByOtherTab(pending: PendingRecord) {
-    this.completing = false;
-    this.state.pending = null;
-    this.state.saved = true;
-    this.state.sampleEnded = false;
-    this.state.error = "";
-    if (pending.mode === "up") {
-      this.state.phase = "idle";
-      this.state.running = false;
-      this.state.paused = false;
-      this.state.startedAt = null;
-      this.state.accumulatedSec = 0;
-      this.state.notice = `已记录 ${fmtDurationText(pending.durationSec)} 专注。`;
-      this.state.announce = "本轮已由其他标签页保存";
-    } else if (pending.natural) {
-      const next = Math.min(4, this.state.rounds + 1);
-      this.state.rounds = next;
-      this.state.breakKind = next >= 4 ? "long" : "short";
-      this.state.phase = "prompt";
-      this.state.running = false;
-      this.state.paused = false;
-      this.state.startedAt = null;
-      this.state.endAt = null;
-      this.state.announce = "本轮已由其他标签页完成并保存，请开始休息";
-    } else {
-      this.state.phase = "idle";
-      this.state.running = false;
-      this.state.paused = false;
-      this.state.startedAt = null;
-      this.state.endAt = null;
-      this.state.remainingSec = null;
-      this.state.plannedSec = this.settings.focusMin * 60;
-      this.state.notice = `已记录 ${fmtDurationText(pending.durationSec)} 专注。`;
-      this.state.announce = "本轮已由其他标签页保存";
+  private readClaim(claimKey: string): { token: string; expiresAt: number } | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(claimKey);
+      if (!raw) return null;
+      const data = JSON.parse(raw) as { token?: unknown; expiresAt?: unknown };
+      if (typeof data.token !== "string" || typeof data.expiresAt !== "number") return null;
+      return { token: data.token, expiresAt: data.expiresAt };
+    } catch {
+      return null;
     }
+  }
+
+  private writeClaim(claimKey: string, token: string) {
+    if (typeof window === "undefined") return;
+    try {
+      // 30s TTL：崩溃的标签页不会永久占锁，有效 claim 在 TTL 内不可被重试抢占。
+      window.localStorage.setItem(claimKey, JSON.stringify({ token, expiresAt: Date.now() + 30000 }));
+    } catch {
+      // 存储不可用时只能依赖 Web Locks 或单标签页场景。
+    }
+  }
+
+  private releaseClaim(claimKey: string, token: string) {
+    if (typeof window === "undefined") return;
+    try {
+      if (this.readClaim(claimKey)?.token === token) window.localStorage.removeItem(claimKey);
+    } catch {
+      // 忽略清理失败。
+    }
+  }
+
+  private async verifyOwner(owner: string): Promise<"ok" | "mismatch" | "error"> {
+    if (!owner || owner === "anon") return "mismatch";
+    let res: Response;
+    try {
+      res = await apiFetch("/auth/me");
+    } catch {
+      return "error";
+    }
+    if (res.status === 401 || res.status === 403) return "mismatch";
+    if (!res.ok) return "error";
+    try {
+      const data = (await res.json()) as { id?: unknown } | null;
+      return data && typeof data.id === "string" && data.id === owner ? "ok" : "mismatch";
+    } catch {
+      return "error";
+    }
+  }
+
+  private abandonForIdentityChange() {
+    this.clearBusyTimer();
+    this.saving = false;
+    this.completing = false;
+    this.releaseWakeLock();
+    this.clearPrompt();
+    this.removeStored();
+    this.state.phase = "idle";
+    this.state.running = false;
+    this.state.paused = false;
+    this.state.startedAt = null;
+    this.state.endAt = null;
+    this.state.remainingSec = null;
+    this.state.accumulatedSec = 0;
+    this.state.pending = null;
+    this.state.saved = false;
+    this.state.sampleEnded = false;
+    this.state.plannedSec = this.settings.focusMin * 60;
+    this.state.error = "";
+    this.state.notice = "账号已切换，本次计时未保存";
+    this.state.announce = "账号已切换，本次计时未保存";
+    this.now = Date.now();
     this.notify();
+  }
+
+  private scheduleBusyTimeout(pending: PendingRecord) {
+    this.clearBusyTimer();
+    if (typeof window === "undefined") return;
+    this.busyTimer = window.setTimeout(() => {
+      this.busyTimer = null;
+      if (this.state.phase !== "settling" || this.state.pending !== pending || this.saving) return;
+      this.completing = false;
+      this.state.phase = "saveFailed";
+      this.state.error = "另一标签页保存未完成，请重试";
+      this.state.announce = "保存未完成，请重试";
+      this.notify();
+    }, 10000);
+  }
+
+  private clearBusyTimer() {
+    if (this.busyTimer === null || typeof window === "undefined") return;
+    window.clearTimeout(this.busyTimer);
+    this.busyTimer = null;
   }
 
   private finishWithoutSave(pending: PendingRecord) {

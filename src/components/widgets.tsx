@@ -496,6 +496,7 @@ export function TimerWidget({
         )}
       </div>
 
+      {t.mode === "up" && t.notice && <p className="text-xs text-muted">{t.notice}</p>}
       {t.mode === "pomodoro" ? (
         <PomodoroTimer
           assignments={assignments}

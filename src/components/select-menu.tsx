@@ -217,6 +217,8 @@ export default function SelectMenu({
       return true;
     }
     if (event.key === "Enter") {
+      // 中文/日文输入法确认候选时会派发 Enter，不能把它当成选择 option。
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return true;
       event.preventDefault();
       if (activeIndex >= 0) choose(filtered[activeIndex]);
       return true;
@@ -270,7 +272,7 @@ export default function SelectMenu({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        aria-label={selectedLabel}
+        aria-label={`${label}：${selectedLabel}`}
         title={label}
         disabled={disabled}
         onClick={() => (open ? closePanel() : openPanel())}

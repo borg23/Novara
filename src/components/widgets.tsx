@@ -190,7 +190,7 @@ function HomeworkWidget({ data, refresh }: { data: WidgetData; refresh: RefreshF
             />
             <span className="flex-1">{a.title}</span>
             {a.courseName && (
-              <span className="badge" style={{ backgroundColor: `${a.courseColor ?? "#6366f1"}22`, color: a.courseColor ?? "#6366f1" }}>
+              <span className="badge text-ink" style={{ backgroundColor: `${a.courseColor ?? "#6366f1"}22` }}>
                 {a.courseName}
               </span>
             )}
@@ -254,14 +254,14 @@ function CalendarWidget({ data }: { data: WidgetData }) {
               key={ds}
               onClick={() => setSelected(selected === ds ? null : ds)}
               className={`relative rounded-lg py-1 transition-colors hover:bg-accent-soft ${
-                ds === today ? "bg-accent-solid text-white hover:bg-accent-solid" : ds === selected ? "bg-accent-soft" : ""
+                ds === today ? "calendar-today bg-accent-solid hover:bg-accent-solid" : ds === selected ? "bg-accent-soft" : ""
               }`}
             >
               {d}
               {count > 0 && (
                 <span
                   className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${
-                    ds === today ? "bg-surface" : "bg-accent"
+                    ds === today ? "calendar-today-dot" : "bg-accent"
                   }`}
                 />
               )}

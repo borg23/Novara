@@ -200,7 +200,7 @@ function AssignmentTab({
                 )}
               </p>
             </div>
-            <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[a.status]}</span>
+            <span className="badge bg-surface-soft text-muted">{STATUS_TEXT[a.status]}</span>
             <IfWritable>
               <button
                 className="btn-ghost !px-2 !py-1 text-xs"

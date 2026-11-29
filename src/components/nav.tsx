@@ -41,7 +41,7 @@ export default function Nav() {
                   className={
                     path === l.href
                       ? "rounded-lg bg-accent-soft px-3 py-1.5 font-medium text-accent-strong"
-                      : "rounded-lg px-3 py-1.5 text-muted hover:bg-surface-hover"
+                      : "rounded-lg px-3 py-1.5 text-muted hover:bg-surface-hover hover:text-ink"
                   }
                 >
                   {l.label}

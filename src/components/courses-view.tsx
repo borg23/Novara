@@ -84,7 +84,7 @@ export default function CoursesView() {
             <div className="mb-2 flex items-center gap-2">
               <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
               <p className="flex-1 truncate font-semibold">{c.name}</p>
-              <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[c.status]}</span>
+              <span className="badge bg-surface-soft text-muted">{STATUS_TEXT[c.status]}</span>
             </div>
             <p className="mb-2 text-xs text-muted">
               {c.teacher ? `${c.teacher} · ` : ""}
@@ -238,7 +238,7 @@ function CourseForm({ initial, onDone }: { initial: Course | null; onDone: () =>
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              className={`h-6 w-6 rounded-full ${color === c ? "ring-2 ring-offset-2 ring-line-strong" : ""}`}
+              className={`h-6 w-6 rounded-full ${color === c ? "ring-2 ring-offset-2 ring-accent ring-offset-surface" : ""}`}
               style={{ backgroundColor: c }}
             />
           ))}

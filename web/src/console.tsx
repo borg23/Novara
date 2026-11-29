@@ -298,7 +298,7 @@ function CourseDetail({ id }: { id: string }) {
           <h1 id="page-title" tabIndex={-1} className="text-2xl font-bold">
             {course.name}
           </h1>
-          <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[course.status] ?? course.status}</span>
+          <span className="badge bg-surface-soft text-muted">{STATUS_TEXT[course.status] ?? course.status}</span>
         </div>
         <p className="mt-2 text-sm text-muted">
           {course.teacher ? `${course.teacher} · ` : ""}

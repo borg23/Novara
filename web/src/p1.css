@@ -229,6 +229,14 @@ input[type="radio"] {
   border-radius: 999px;
 }
 
+.calendar-today {
+  color: rgb(var(--color-paper));
+}
+
+.dark .calendar-today-dot {
+  background-color: rgb(var(--color-paper));
+}
+
 [popover] {
   margin: 0;
   padding: 0;

@@ -11,16 +11,17 @@
   --color-ink: 31 41 55;
   --color-strong: 68 64 60;
   --color-muted: 87 83 78;
-  --color-faint: 168 162 158;
+  --color-faint: 105 101 96;
   --color-line: 231 229 228;
   --color-line-strong: 214 211 209;
+  --p1-field-line: #78888d;
   --color-line-soft: 245 245 244;
   --color-accent: 79 70 229;
   --color-accent-strong: 67 56 202;
   --color-accent-solid: 79 70 229;
   --color-accent-solid-strong: 67 56 202;
   --color-accent-soft: 238 242 255;
-  --color-danger: 220 38 38;
+  --color-danger: 185 28 28;
   --color-danger-solid: 220 38 38;
   --color-danger-solid-strong: 185 28 28;
   --color-overlay: 0 0 0;
@@ -35,9 +36,10 @@
   --color-ink: 231 229 228;
   --color-strong: 214 211 209;
   --color-muted: 168 162 158;
-  --color-faint: 120 113 108;
+  --color-faint: 146 140 134;
   --color-line: 68 64 60;
   --color-line-strong: 87 83 78;
+  --p1-field-line: #6b7c82;
   --color-line-soft: 41 37 36;
   --color-accent: 129 140 248;
   --color-accent-strong: 165 180 252;
@@ -58,6 +60,12 @@
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: rgb(var(--color-accent));
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgb(var(--color-muted));
+  opacity: 1;
 }
 
 @layer base {
@@ -82,12 +90,14 @@ input[type="radio"] {
   }
   .btn-ghost {
     @apply btn border border-line-strong bg-surface text-strong hover:bg-surface-hover;
+    border-color: var(--p1-field-line);
   }
   .btn-danger {
     @apply btn bg-danger-solid text-white hover:bg-danger-solid-strong;
   }
   .input {
     @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm outline-none transition-colors focus:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+    border-color: var(--p1-field-line);
   }
   .label {
     @apply mb-1 block text-sm font-medium text-muted;
@@ -109,6 +119,18 @@ input[type="radio"] {
   .panel-capsule .input {
     @apply rounded-full;
   }
+}
+
+.calendar-today {
+  color: #fff;
+}
+
+.calendar-today-dot {
+  background-color: rgb(var(--color-surface));
+}
+
+.dark .calendar-today-dot {
+  background-color: rgb(var(--color-ink));
 }
 
 /* ---------- 自绘下拉（Next 本地与 web/ 静态壳共用） ---------- */

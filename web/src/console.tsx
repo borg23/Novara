@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIdentity } from "@/components/identity";
-import ThemeToggle from "@/components/theme-toggle";
 import HomeworkView from "@/components/homework-view";
 import CoursesView from "@/components/courses-view";
 import GpaView from "@/components/gpa-view";
@@ -11,6 +10,9 @@ import { decodePathSegment } from "./router";
 import { fetchList } from "./data";
 import TodayView from "./today";
 import { shortDate, todayISO } from "./date";
+import AccountMenu from "./account-menu";
+import ThemeMenu from "./theme-menu";
+import { isPopoverOpen } from "./popover-menu";
 
 const NAV = [
   { href: "/console/", label: "今天", key: "/console" },
@@ -61,14 +63,6 @@ function breadcrumb(path: string): { label: string; href?: string }[] {
   ];
 }
 
-function isPopoverOpen(el: HTMLElement): boolean {
-  try {
-    return el.matches(":popover-open");
-  } catch {
-    return false;
-  }
-}
-
 function ConsoleNotice() {
   const { account, ready, invalid, loginHref } = useIdentity();
   if (!ready || account) return null;
@@ -83,137 +77,6 @@ function ConsoleNotice() {
     <p className="p1-notice">
       当前为只读示例数据。<a href={loginHref}>登录后可创建与编辑</a>。
     </p>
-  );
-}
-
-function AccountMenu() {
-  const { account, ready, loginHref } = useIdentity();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  async function logout() {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/__qoder_auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      window.location.assign("/");
-    } catch {
-      setError("退出失败，请刷新重试");
-      setBusy(false);
-    }
-  }
-
-  useEffect(() => {
-    const menu = menuRef.current;
-    const btn = btnRef.current;
-    if (!menu || !btn) return;
-
-    const sync = () => btn.setAttribute("aria-expanded", isPopoverOpen(menu) ? "true" : "false");
-    const onToggle = () => {
-      sync();
-      if (isPopoverOpen(menu)) {
-        requestAnimationFrame(() => {
-          menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-        });
-      }
-    };
-    const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-    const onKey = (e: KeyboardEvent) => {
-      const list = items();
-      if (list.length === 0) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        menu.hidePopover();
-        btn.focus();
-        return;
-      }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
-      e.preventDefault();
-      const index = list.indexOf(document.activeElement as HTMLElement);
-      let next = 0;
-      if (e.key === "ArrowDown") next = index < 0 ? 0 : (index + 1) % list.length;
-      else if (e.key === "ArrowUp") next = index <= 0 ? list.length - 1 : index - 1;
-      else if (e.key === "End") next = list.length - 1;
-      list[next]?.focus();
-    };
-    const onFocusOut = (e: FocusEvent) => {
-      const next = e.relatedTarget as Node | null;
-      if (next && !menu.contains(next) && next !== btn) menu.hidePopover();
-    };
-
-    menu.addEventListener("toggle", onToggle);
-    menu.addEventListener("keydown", onKey);
-    menu.addEventListener("focusout", onFocusOut);
-    return () => {
-      menu.removeEventListener("toggle", onToggle);
-      menu.removeEventListener("keydown", onKey);
-      menu.removeEventListener("focusout", onFocusOut);
-    };
-  }, [ready]);
-
-  if (!ready) return null;
-
-  return (
-    <div className="p1-account">
-      <button
-        ref={btnRef}
-        id="account-btn"
-        type="button"
-        className="p1-account-btn"
-        popoverTarget="account-menu"
-        popoverTargetAction="toggle"
-        aria-haspopup="menu"
-        aria-controls="account-menu"
-        aria-expanded="false"
-      >
-        <span className="p1-account-prefix">Qoder 账号：</span><span className="p1-account-name">{account ? account.displayName || "已登录" : "未登录"}</span>
-        <span className="p1-chevron" aria-hidden="true" />
-      </button>
-
-      <div
-        ref={menuRef}
-        id="account-menu"
-        className="p1-account-menu"
-        popover="auto"
-        role="menu"
-        aria-labelledby="account-btn"
-      >
-        <p className="p1-menu-label" role="none">
-          {account ? "Qoder 账号" : "当前为匿名只读"}
-        </p>
-        {account ? (
-          <button
-            type="button"
-            role="menuitem"
-            className="p1-menu-item"
-            onClick={logout}
-            disabled={busy}
-          >
-            {busy ? "退出中…" : "退出登录"}
-          </button>
-        ) : (
-          <>
-            <a role="menuitem" className="p1-menu-item" href={loginHref}>
-              用 Qoder 登录
-            </a>
-            <a role="menuitem" className="p1-menu-item" href="/console/homework/">
-              浏览作业示例
-            </a>
-          </>
-        )}
-        {error && (
-          <p className="p1-menu-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -305,9 +168,7 @@ function ConsoleShell({ path, children }: { path: string; children: React.ReactN
               <time className="p1-topbar-time mono" dateTime={todayISO()}>
                 {shortDate()}
               </time>
-              <span className="p1-theme">
-                <ThemeToggle />
-              </span>
+              <ThemeMenu />
               <AccountMenu />
             </div>
           </div>

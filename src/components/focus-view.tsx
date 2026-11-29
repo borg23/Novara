@@ -1,28 +1,13 @@
 "use client";
 
-import { apiFetch } from "@/lib/api";
-import { useEffect, useState } from "react";
-
-interface Record {
-  id: string;
-  assignmentId: string | null;
-  assignmentTitle: string | null;
-  startedAt: string;
-  durationSec: number;
-  note: string;
-}
-
-interface PerAssignment {
-  assignmentId: string | null;
-  title: string | null;
-  totalSec: number;
-}
-
-interface FocusData {
-  records: Record[];
-  todayTotalSec: number;
-  perAssignment: PerAssignment[];
-}
+import { apiFetch, apiList } from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { IfWritable } from "@/components/identity";
+import {
+  TimerWidget,
+  type AssignmentRow,
+  type FocusData,
+} from "@/components/widgets";
 
 function fmt(sec: number): string {
   const h = Math.floor(sec / 3600);
@@ -43,19 +28,64 @@ function fmtTime(iso: string): string {
   });
 }
 
+async function fetchFocus(): Promise<FocusData> {
+  const res = await apiFetch("/focus");
+  if (!res.ok) throw new Error("focus");
+  const data = (await res.json()) as FocusData;
+  if (!Array.isArray(data.records) || !Array.isArray(data.perAssignment)) {
+    throw new Error("focus");
+  }
+  return data;
+}
+
 export default function FocusView() {
   const [data, setData] = useState<FocusData | null>(null);
+  const [assignments, setAssignments] = useState<AssignmentRow[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    apiFetch("/focus")
-      .then(async (r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && Array.isArray(d.perAssignment) && Array.isArray(d.records)) setData(d);
-      })
-      .catch(() => {});
+    let alive = true;
+    // 记录与可绑定作业并行取；作业失败只影响下拉选项，不阻断记录展示。
+    Promise.allSettled([fetchFocus(), apiList<AssignmentRow>("/assignments", "assignments")]).then(
+      ([focusResult, assignmentResult]) => {
+        if (!alive) return;
+        if (focusResult.status === "fulfilled") {
+          setData(focusResult.value);
+          setFailed(false);
+        } else {
+          setFailed(true);
+        }
+        if (assignmentResult.status === "fulfilled") {
+          setAssignments(assignmentResult.value);
+        }
+      }
+    );
+    return () => {
+      alive = false;
+    };
+  }, [reloadKey]);
+
+  // 保存成功后只刷新专注数据，让今日总时长、每项作业与历史记录同步。
+  const refreshFocus = useCallback(async () => {
+    try {
+      setData(await fetchFocus());
+    } catch {
+      // 保留当前页面数据，计时组件自身会提示保存结果。
+    }
   }, []);
 
   if (!data) {
+    if (failed) {
+      return (
+        <div className="py-12 text-center text-sm">
+          <p className="text-danger">专注数据加载失败</p>
+          <button className="btn-ghost mt-3" onClick={() => setReloadKey((k) => k + 1)}>
+            重试
+          </button>
+        </div>
+      );
+    }
     return <p className="py-12 text-center text-sm text-faint">加载中…</p>;
   }
 
@@ -63,10 +93,18 @@ export default function FocusView() {
 
   return (
     <div>
-      <h1 className="mb-1 text-2xl font-bold">专注记录</h1>
-      <p className="mb-4 text-sm text-muted">
-        在面板首页使用「专注计时」组件，计时结束后会自动记录到这里。
-      </p>
+      <h1 className="mb-4 text-2xl font-bold">专注记录</h1>
+
+      <IfWritable>
+        <div className="card mb-5 p-4">
+          <h2 className="mb-3 text-sm font-semibold text-strong">专注计时</h2>
+          <TimerWidget
+            assignments={assignments}
+            todayTotalSec={data.todayTotalSec}
+            refresh={refreshFocus}
+          />
+        </div>
+      </IfWritable>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <div className="card p-4">

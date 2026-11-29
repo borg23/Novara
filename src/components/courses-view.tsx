@@ -2,6 +2,7 @@
 
 import { apiFetch, apiList } from "@/lib/api";
 import { AppLink, IfWritable } from "@/components/identity";
+import SelectMenu from "@/components/select-menu";
 import { useCallback, useEffect, useState } from "react";
 
 interface Course {
@@ -211,11 +212,18 @@ function CourseForm({ initial, onDone }: { initial: Course | null; onDone: () =>
         </div>
         <div>
           <label className="label">状态</label>
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="planned">计划中</option>
-            <option value="in_progress">在读</option>
-            <option value="completed">已完成</option>
-          </select>
+          <SelectMenu
+            className="w-full"
+            triggerClassName="w-full"
+            label="课程状态"
+            value={status}
+            options={[
+              { value: "planned", label: "计划中" },
+              { value: "in_progress", label: "在读" },
+              { value: "completed", label: "已完成" },
+            ]}
+            onChange={setStatus}
+          />
         </div>
         <div>
           <label className="label">学期</label>
@@ -289,17 +297,14 @@ function SlotEditor({ course, onClose, onDone }: { course: Course; onClose: () =
             <div key={i} className="grid grid-cols-6 items-end gap-2 text-xs">
               <div className="col-span-2">
                 <label className="label">星期</label>
-                <select
-                  className="input"
-                  value={s.dayOfWeek}
-                  onChange={(e) => update(i, { dayOfWeek: Number(e.target.value) })}
-                >
-                  {WEEK_NAMES.map((w, idx) => (
-                    <option key={w} value={idx + 1}>
-                      {w}
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  className="w-full"
+                  triggerClassName="w-full"
+                  label="星期"
+                  value={String(s.dayOfWeek)}
+                  options={WEEK_NAMES.map((w, idx) => ({ value: String(idx + 1), label: w }))}
+                  onChange={(value) => update(i, { dayOfWeek: Number(value) })}
+                />
               </div>
               <div>
                 <label className="label">开始</label>

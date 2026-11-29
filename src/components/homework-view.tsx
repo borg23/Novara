@@ -2,6 +2,7 @@
 
 import { apiFetch, apiList } from "@/lib/api";
 import { IfWritable, useIdentity } from "@/components/identity";
+import SelectMenu from "@/components/select-menu";
 import { useCallback, useEffect, useState } from "react";
 
 interface Course {
@@ -277,14 +278,20 @@ function AssignmentForm({
         </div>
         <div>
           <label className="label">绑定课程</label>
-          <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-            <option value="">不绑定</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <SelectMenu
+            className="w-full"
+            triggerClassName="w-full"
+            label="绑定课程"
+            searchable
+            searchPlaceholder="搜索课程"
+            emptyText="没有匹配的课程"
+            value={courseId}
+            options={[
+              { value: "", label: "不绑定" },
+              ...courses.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            onChange={setCourseId}
+          />
         </div>
         <div>
           <label className="label">截止日期</label>
@@ -292,11 +299,18 @@ function AssignmentForm({
         </div>
         <div>
           <label className="label">优先级</label>
-          <select className="input" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
-            <option value={0}>普通</option>
-            <option value={1}>较高</option>
-            <option value={2}>紧急</option>
-          </select>
+          <SelectMenu
+            className="w-full"
+            triggerClassName="w-full"
+            label="优先级"
+            value={String(priority)}
+            options={[
+              { value: "0", label: "普通" },
+              { value: "1", label: "较高" },
+              { value: "2", label: "紧急" },
+            ]}
+            onChange={(value) => setPriority(Number(value))}
+          />
         </div>
       </div>
       <div>
@@ -437,14 +451,20 @@ function ExamForm({
         </div>
         <div>
           <label className="label">绑定课程</label>
-          <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-            <option value="">不绑定</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <SelectMenu
+            className="w-full"
+            triggerClassName="w-full"
+            label="绑定课程"
+            searchable
+            searchPlaceholder="搜索课程"
+            emptyText="没有匹配的课程"
+            value={courseId}
+            options={[
+              { value: "", label: "不绑定" },
+              ...courses.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            onChange={setCourseId}
+          />
         </div>
         <div>
           <label className="label">考试日期</label>

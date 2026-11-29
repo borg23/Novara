@@ -154,8 +154,8 @@
 | 关注点 | 实测结果 | 对实现的影响 |
 | --- | --- | --- |
 | 后端模型 | `function_backend` 回读通过，database ready | 关闭条件第一条满足；legacy 原地切换不可行的结论不变（见「八」红线 8） |
-| 表结构与回读 | 9 张表均可读回：`users`(4 列)、`courses`(10)、`course_slots`(8)、`assignments`(10)、`exams`(8)、`focus_sessions`(6)、`tasks`(6)、`widget_configs`(5)、`user_settings`(3) | 8 张业务表 + 1 张 #8 遗留表，与 `docs/sites-schema.sql` 一致 |
-| 索引 | users 2、courses 3、course_slots 3、assignments 3、exams 2、focus_sessions 3、tasks 2、widget_configs 1、user_settings 1 | 各表索引均已在库上生效（计数见左） |
+| 表结构与回读 | 9 张表均可读回：`users`(4 列)、`courses`(10)、`course_slots`(8)、`assignments`(10)、`exams`(8)、`focus_sessions`(6)、`tasks`(6)、`widget_configs`(5)、`user_settings`(3) | 8 张业务表与 `docs/sites-schema.sql` 一致；另有 1 张 #8 遗留表 `user_settings`，不在该 SQL 中 |
+| 索引 | users 2、courses 3、course_slots 3、assignments 3、exams 2、focus_sessions 3、tasks 2、widget_configs 1、user_settings 1 | 各表索引均已回读，计数见左；未额外验证索引有效性或命中情况 |
 | 平台 DDL 受限子集 | 仅 boolean/integer/bigint/text/uuid/timestamptz/jsonb；`credits/score → integer 百分位`、`due_date/exam_date → text`、15 条 CHECK 移入 Function | 口径已写入 `docs/sites-schema.sql` 与 Function 校验（PR #39） |
 | 外键与删除 | 全部 `ON DELETE` 移除，改由 Function 显式补偿（PR #47） | 平台无事务，级联删除不可靠；补偿式顺序已入契约 |
 | 私有策略 | 迁移计划 `accessPolicies: []`，私有策略由平台生成 | RLS 由 function_backend 私有策略承担，仓库不写 GRANT/POLICY |

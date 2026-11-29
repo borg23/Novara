@@ -175,7 +175,7 @@ export default function GpaView() {
               <span className="font-bold">{preview.summary.gpa === null ? "—" : preview.summary.gpa.toFixed(2)}</span>
               {preview.hasError && <span className="ml-2 text-danger">存在解析错误，错误行将被跳过</span>}
             </p>
-            <div className="max-h-56 overflow-y-auto rounded-lg border border-line">
+            <div className="max-h-56 overflow-x-auto overflow-y-auto rounded-lg border border-line">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-surface-soft">
                   <tr className="text-left text-muted">

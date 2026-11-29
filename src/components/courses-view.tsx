@@ -290,7 +290,11 @@ function SlotEditor({ course, onClose, onDone }: { course: Course; onClose: () =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/40 p-4" onClick={onClose}>
-      <div className="card max-h-[85vh] w-full max-w-lg overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="card max-h-[85vh] w-full max-w-lg overflow-y-auto p-5"
+        style={{ borderColor: "var(--p1-field-line)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className="mb-3 text-lg font-bold">课表设置 · {course.name}</h2>
         <div className="space-y-3">
           {slots.map((s, i) => (

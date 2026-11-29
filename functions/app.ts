@@ -460,7 +460,11 @@ export function application(deps: AppDeps) {
         const id = matches[1];
         if (request.method === "DELETE") {
           await ownCourse(id, target.id);
-          // 外键是否由平台强制尚未确认，删除课程时显式清掉课表槽位。
+          // 平台不接受 ON DELETE；级联置空由这里显式补偿，全部带 user_id 谓词。
+          await write(
+            db.from("assignments").update({ course_id: null }).eq("course_id", id).eq("user_id", target.id)
+          );
+          await write(db.from("exams").update({ course_id: null }).eq("course_id", id).eq("user_id", target.id));
           await write(db.from("course_slots").delete().eq("course_id", id));
           await write(db.from("courses").delete().eq("id", id).eq("user_id", target.id));
           return respond({ ok: true }, 200, false);
@@ -583,6 +587,13 @@ export function application(deps: AppDeps) {
         const id = matches[1];
         if (request.method === "DELETE") {
           await ownItem("assignments", id, target.id, "作业不存在");
+          // 平台不接受 ON DELETE SET NULL；删除作业前显式置空专注记录的引用。
+          await write(
+            db.from("focus_sessions")
+              .update({ assignment_id: null })
+              .eq("assignment_id", id)
+              .eq("user_id", target.id)
+          );
           await write(db.from("assignments").delete().eq("id", id).eq("user_id", target.id));
           return respond({ ok: true });
         }

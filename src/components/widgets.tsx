@@ -389,7 +389,15 @@ function WeatherWidget() {
 }
 
 /* ---------- 计时器 ---------- */
-function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }) {
+export function TimerWidget({
+  assignments,
+  todayTotalSec,
+  refresh,
+}: {
+  assignments: AssignmentRow[];
+  todayTotalSec: number;
+  refresh: RefreshFn;
+}) {
   const { readOnly } = useIdentity();
   const [assignmentId, setAssignmentId] = useState<string>("");
   const [note, setNote] = useState("");
@@ -450,7 +458,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
     <div className="space-y-2">
       <div className="text-center">
         <p className="font-mono text-4xl font-bold tabular-nums">{readOnly ? "--:--" : clock}</p>
-        <p className="mt-1 text-xs text-muted">今日已专注 {fmtDuration(data.focus.todayTotalSec)}</p>
+        <p className="mt-1 text-xs text-muted">今日已专注 {fmtDuration(todayTotalSec)}</p>
       </div>
       {readOnly ? (
         <p className="text-xs text-faint">公开示例为只读，登录后即可开始专注计时。</p>
@@ -458,12 +466,13 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
         <>
           <select
             className="input"
+            aria-label="绑定作业"
             value={assignmentId}
             onChange={(e) => setAssignmentId(e.target.value)}
             disabled={running}
           >
             <option value="">不绑定作业</option>
-            {data.assignments
+            {assignments
               .filter((a) => a.status === "todo")
               .map((a) => (
                 <option key={a.id} value={a.id}>
@@ -473,6 +482,7 @@ function TimerWidget({ data, refresh }: { data: WidgetData; refresh: RefreshFn }
           </select>
           <input
             className="input"
+            aria-label="备注"
             placeholder="备注（可选）"
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -544,6 +554,11 @@ export const WIDGETS: Record<string, WidgetDef> = {
   calendar: { title: "日历", render: (d) => <CalendarWidget data={d} /> },
   schedule: { title: "课程表", render: (d) => <ScheduleWidget data={d} /> },
   weather: { title: "天气", render: () => <WeatherWidget /> },
-  timer: { title: "专注计时", render: (d, r) => <TimerWidget data={d} refresh={r} /> },
+  timer: {
+    title: "专注计时",
+    render: (d, r) => (
+      <TimerWidget assignments={d.assignments} todayTotalSec={d.focus.todayTotalSec} refresh={r} />
+    ),
+  },
   gpaSummary: { title: "GPA 概览", render: (d) => <GpaWidget data={d} /> },
 };

@@ -1,17 +1,10 @@
 import { application } from "./app.ts";
 import { getUser } from "./auth.mjs";
-import type { DbPort, PlatformIdentity } from "./shared/types.ts";
+import type { PlatformIdentity } from "./shared/types.ts";
+// @ts-ignore 平台在部署时注入该模块，本地不存在、也不得创建或打包。
+import { createDatabaseClient } from "./_qoder/backend.mjs";
 
-interface BackendModule {
-  createDatabaseClient(): DbPort;
-}
-
-// 平台在部署时注入 `_qoder/backend.mjs`；该目录本地不存在、也不得创建或打包。
-// 说明符走变量而非字面量，`deno check` 才不会把它当本地模块解析。
-const backendSpecifier = "./_qoder/backend.mjs";
-const backend = (await import(backendSpecifier)) as BackendModule;
-
-const db = backend.createDatabaseClient();
+const db = createDatabaseClient();
 
 const NO_STORE = { "cache-control": "private, no-store" };
 

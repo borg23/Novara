@@ -173,7 +173,7 @@ function AssignmentTab({
       {filtered.length === 0 && <p className="py-8 text-center text-sm text-faint">暂无作业</p>}
       <ul className="space-y-2">
         {filtered.map((a) => (
-          <li key={a.id} className="card flex items-center gap-3 p-3">
+          <li key={a.id} className="card flex flex-wrap items-center gap-2 p-3">
             <input
               type="checkbox"
               checked={a.status === "done"}
@@ -188,11 +188,11 @@ function AssignmentTab({
               }}
               className="h-4 w-4 shrink-0 accent-accent"
             />
-            <div className="min-w-0 flex-1">
-              <p className={`truncate text-sm font-medium ${a.status === "done" ? "text-faint line-through" : ""}`}>
+            <div className="min-w-0 flex-1 basis-40">
+              <p className={`[overflow-wrap:anywhere] text-sm font-medium ${a.status === "done" ? "text-faint line-through" : ""}`}>
                 {a.title}
               </p>
-              <p className="truncate text-xs text-muted">
+              <p className="[overflow-wrap:anywhere] text-xs text-muted">
                 {a.courseName ? `${a.courseName} · ` : ""}
                 {a.dueDate ? `截止 ${a.dueDate}` : "无截止日期"}
                 {a.status === "todo" && a.dueDate && a.dueDate < today && (
@@ -200,7 +200,7 @@ function AssignmentTab({
                 )}
               </p>
             </div>
-            <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[a.status]}</span>
+            <span className="badge shrink-0 bg-surface-soft text-muted">{STATUS_TEXT[a.status]}</span>
             <IfWritable>
               <button
                 className="btn-ghost !px-2 !py-1 text-xs"
@@ -365,10 +365,10 @@ function ExamTab({
       {exams.length === 0 && <p className="py-8 text-center text-sm text-faint">暂无考试记录</p>}
       <ul className="space-y-2">
         {exams.map((x) => (
-          <li key={x.id} className="card flex items-center gap-3 p-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{x.title}</p>
-              <p className="truncate text-xs text-muted">
+          <li key={x.id} className="card flex flex-wrap items-center gap-2 p-3">
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="[overflow-wrap:anywhere] text-sm font-medium">{x.title}</p>
+              <p className="[overflow-wrap:anywhere] text-xs text-muted">
                 {x.courseName ? `${x.courseName} · ` : ""}
                 {x.examDate ? `考试日期 ${x.examDate}` : "日期未定"}
                 {x.score !== null && ` · 成绩 ${x.score}`}

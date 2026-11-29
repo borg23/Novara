@@ -81,12 +81,12 @@ export default function CoursesView() {
       <div className="grid gap-3 sm:grid-cols-2">
         {courses.map((c) => (
           <div key={c.id} className="card p-4">
-            <div className="mb-2 flex items-center gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-              <p className="flex-1 truncate font-semibold">{c.name}</p>
-              <span className="badge bg-surface-hover text-muted">{STATUS_TEXT[c.status]}</span>
+              <p className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere] font-semibold">{c.name}</p>
+              <span className="badge shrink-0 bg-surface-soft text-muted">{STATUS_TEXT[c.status]}</span>
             </div>
-            <p className="mb-2 text-xs text-muted">
+            <p className="mb-2 [overflow-wrap:anywhere] text-xs text-muted">
               {c.teacher ? `${c.teacher} · ` : ""}
               {c.credits} 学分
               {c.grade ? ` · 成绩 ${c.grade}` : ""}
@@ -98,7 +98,7 @@ export default function CoursesView() {
                   .slice()
                   .sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))
                   .map((s) => (
-                    <li key={s.id}>
+                    <li key={s.id} className="[overflow-wrap:anywhere]">
                       {WEEK_NAMES[s.dayOfWeek - 1]} {s.startTime}-{s.endTime}
                       {s.location ? ` @${s.location}` : ""}
                       {s.weeks !== "all" ? ` （第${s.weeks}周）` : ""}
@@ -232,13 +232,15 @@ function CourseForm({ initial, onDone }: { initial: Course | null; onDone: () =>
       </div>
       <div>
         <label className="label">颜色</label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {COLORS.map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              className={`h-6 w-6 rounded-full ${color === c ? "ring-2 ring-offset-2 ring-line-strong" : ""}`}
+              aria-label={`课程颜色 ${c}`}
+              aria-pressed={color === c}
+              className={`h-6 w-6 rounded-[6px] ${color === c ? "ring-2 ring-offset-2 ring-accent ring-offset-surface" : ""}`}
               style={{ backgroundColor: c }}
             />
           ))}
@@ -290,7 +292,11 @@ function SlotEditor({ course, onClose, onDone }: { course: Course; onClose: () =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/40 p-4" onClick={onClose}>
-      <div className="card max-h-[85vh] w-full max-w-lg overflow-y-auto p-5" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="card max-h-[85vh] w-full max-w-lg overflow-y-auto p-5"
+        style={{ borderColor: "var(--p1-field-line)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2 className="mb-3 text-lg font-bold">课表设置 · {course.name}</h2>
         <div className="space-y-3">
           {slots.map((s, i) => (

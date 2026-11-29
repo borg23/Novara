@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch, apiList } from "@/lib/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
   WIDGETS,
   type WidgetData,
@@ -100,7 +100,7 @@ export default function Panel() {
   return (
     <div className="panel-capsule">
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">你好，{account?.displayName || "同学"}</h1>
+        <h1 className="[overflow-wrap:anywhere] text-2xl font-bold">你好，{account?.displayName || "同学"}</h1>
         <p className="text-sm text-muted">{dateStr}</p>
       </div>
       <IfWritable>
@@ -163,8 +163,8 @@ export default function Panel() {
       )}
 
       <div
-        className="grid gap-4"
-        style={{ gridTemplateColumns: `repeat(${config.columns}, minmax(0, 1fr))` }}
+        className="panel-grid"
+        style={{ "--panel-columns": config.columns } as CSSProperties}
       >
         {config.order.map((w, idx) => {
           const def = WIDGETS[w];
@@ -200,16 +200,17 @@ export default function Panel() {
               }`}
             >
               <div
-                className={`mb-2 flex items-center justify-between ${
+                className={`mb-2 flex flex-wrap items-center justify-between gap-1 ${
                   editMode ? "cursor-grab" : ""
                 }`}
               >
-                <h2 className="text-sm font-semibold text-strong">{def.title}</h2>
+                <h2 className="min-w-0 [overflow-wrap:anywhere] text-sm font-semibold text-strong">{def.title}</h2>
                 {editMode && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1">
                     <button
                       className="btn-ghost !px-1.5 !py-0.5 text-xs"
                       title="上移"
+                      aria-label="上移组件"
                       disabled={idx === 0}
                       onClick={() => moveWidget(idx, idx - 1)}
                     >
@@ -218,17 +219,19 @@ export default function Panel() {
                     <button
                       className="btn-ghost !px-1.5 !py-0.5 text-xs"
                       title="下移"
+                      aria-label="下移组件"
                       disabled={idx === config.order.length - 1}
                       onClick={() => moveWidget(idx, idx + 1)}
                     >
                       ↓
                     </button>
-                    <span className="text-xs text-faint" title="拖拽排序">
+                    <span className="hidden text-xs text-faint sm:inline" title="拖拽排序">
                       拖拽排序
                     </span>
                     <button
                       className="text-faint hover:text-danger"
                       title="移除组件"
+                      aria-label="移除组件"
                       onClick={() => saveConfig({ order: config.order.filter((x) => x !== w) })}
                     >
                       ×
